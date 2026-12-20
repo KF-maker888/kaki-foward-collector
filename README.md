@@ -51,6 +51,21 @@ Jika anda ubah `Code.gs` kemudian: **Deploy → Manage deployments → Edit (pen
 ### 3. Uji API untuk terminal
 Buka `WEB_APP_URL?key=API_KEY&limit=10` → anda patut nampak JSON berita. URL dan `API_KEY` ini yang akan digunakan oleh terminal di Vercel.
 
+### 4. Pencetus 15 minit (disyorkan)
+Jadual `schedule` GitHub tidak dijamin dan boleh tidak bermula untuk repo baharu. Untuk kutipan yang tepat setiap 15 minit, biar Apps Script menekan "Run workflow":
+
+1. Buat token di https://github.com/settings/personal-access-tokens/new
+   - Token name: `kaki-foward-pencetus`, Expiration: pilih tempoh (contoh 1 tahun)
+   - Repository access: **Only select repositories** → `kaki-foward-collector`
+   - Permissions → Repository permissions → **Actions: Read and write**
+   - **Generate token** → salin token (hanya dipaparkan sekali)
+2. Apps Script → **Project Settings → Script properties** → tambah `GH_TOKEN` = token itu.
+3. Apps Script → tanda **+** di sebelah Files → **Script** → namakan `Pencetus` → tampal `apps-script/Pencetus.gs` → **Save**.
+4. Di bar atas editor, pilih fungsi **installTrigger** → **Run** → benarkan akses.
+5. Semak: tab **Actions** di GitHub patut menunjukkan larian baharu dalam masa beberapa saat, dan seterusnya setiap 15 minit.
+
+Bila token tamat tempoh, buat token baharu dan gantikan `GH_TOKEN`.
+
 ## Urus sumber
 
 Semua sumber ada dalam tab `SOURCES` (bukan dalam kod):
