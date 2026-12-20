@@ -72,8 +72,21 @@ SOURCE_FIXES = {
     "https://www.thestar.com.my/rss/business/business-news/": {"url": gnews("thestar.com.my/business")},
     "https://www.chinadaily.com.cn/rss/bizchina_rss.xml": {"url": gnews("chinadaily.com.cn/business")},
     "https://finance.yahoo.com/news/rssindex": {"active": "FALSE"},
+    "https://www.scmp.com/rss/323439/feed": {"url": gnews("koreatimes.co.kr")},   # Korea Times tersalah URL
     "https://en.yna.co.kr/RSS/economy.xml": {"active": "FALSE"},
 }
+
+
+def add_new_seed_sources(sources):
+    """Sumber baru dalam sources.csv yang belum ada dalam tab SOURCES ditambah (ikut nama)."""
+    if not sources:
+        return sources
+    have = {s.get("name", "").strip().lower() for s in sources}
+    for row in load_seed_sources(quiet=True):
+        if row["name"].strip().lower() not in have:
+            sources.append(row)
+            print(f"Sumber baharu ditambah: {row['name']}")
+    return sources
 
 
 def apply_source_fixes(sources):
@@ -279,13 +292,14 @@ def to_values(cols, rows):
     return [cols] + [[str(row.get(col, "")) for col in cols] for row in rows]
 
 
-def load_seed_sources():
+def load_seed_sources(quiet=False):
     with SOURCES_CSV.open(encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
     for row in rows:
         row.setdefault("last_ok", "")
         row.setdefault("last_error", "")
-    print(f"SOURCES kosong: diisi dengan {len(rows)} sumber dari sources.csv")
+    if not quiet:
+        print(f"SOURCES kosong: diisi dengan {len(rows)} sumber dari sources.csv")
     return rows
 
 
@@ -500,7 +514,7 @@ def main():
     bridge = SheetBridge()
     tabs = bridge.dump()
 
-    sources = apply_source_fixes(read_rows(tabs.get("SOURCES"), SOURCE_COLS) or load_seed_sources())
+    sources = apply_source_fixes(add_new_seed_sources(read_rows(tabs.get("SOURCES"), SOURCE_COLS)) or load_seed_sources())
     active = [s for s in sources if truthy(s["active"]) and s["url"].startswith("http")]
     print(f"{len(active)} sumber aktif daripada {len(sources)}")
 
