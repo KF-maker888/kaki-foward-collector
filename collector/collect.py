@@ -44,11 +44,46 @@ TITLE_SIMILARITY = 75                     # 0-100, makin tinggi makin ketat
 DEDUP_WINDOW = timedelta(hours=12)        # cerita sama mesti dalam tempoh ini
 DEACTIVATE_AFTER = timedelta(hours=72)    # sumber gagal 3 hari -> dimatikan
 CONCURRENCY = 20
-TIMEOUT = 15
+TIMEOUT = 20
 USER_AGENT = "KakiFowardCollector/1.0 (+news aggregator; respects robots.txt)"
 TRENDS_URL = "https://trends.google.com/trending/rss?geo=MY"
 
 SOURCES_CSV = Path(__file__).resolve().parent.parent / "sources.csv"
+
+
+def gnews(site, lang="en"):
+    loc = "hl=ms&gl=MY&ceid=MY:ms" if lang == "ms" else "hl=en-MY&gl=MY&ceid=MY:en"
+    return f"https://news.google.com/rss/search?q=site:{site}+when:1d&{loc}"
+
+
+# Pembetulan sumber yang gagal pada larian pertama (20 Dis 2026).
+# Hanya baris SOURCES yang URL-nya sama persis dengan kunci di bawah akan diubah;
+# suntingan anda sendiri dalam Sheet tidak disentuh.
+SOURCE_FIXES = {
+    "https://www.theborneopost.com/feed": {"url": gnews("theborneopost.com")},
+    "https://www.thestar.com.my/rss/news/nation/": {"url": gnews("thestar.com.my/news/nation")},
+    "https://says.com/my/rss": {"url": gnews("says.com/my")},
+    "https://www.khmertimeskh.com/feed/": {"url": gnews("khmertimeskh.com")},
+    "https://asean.org/category/news/feed": {"url": gnews("asean.org")},
+    "https://www.chinadaily.com.cn/rss/world_rss.xml": {"url": gnews("chinadaily.com.cn")},
+    "https://www.arabnews.com/rss.xml": {"url": gnews("arabnews.com")},
+    "https://themalaysianreserve.com/feed": {"url": gnews("themalaysianreserve.com")},
+    "https://eastasiaforum.org/feed": {"url": gnews("eastasiaforum.org")},
+    "https://www.thestar.com.my/rss/business/business-news/": {"url": gnews("thestar.com.my/business")},
+    "https://www.chinadaily.com.cn/rss/bizchina_rss.xml": {"url": gnews("chinadaily.com.cn/business")},
+    "https://finance.yahoo.com/news/rssindex": {"active": "FALSE"},
+    "https://en.yna.co.kr/RSS/economy.xml": {"active": "FALSE"},
+}
+
+
+def apply_source_fixes(sources):
+    for src in sources:
+        fix = SOURCE_FIXES.get(src.get("url", "").strip())
+        if fix:
+            src.update(fix)
+            src["last_error"] = ""
+            print(f"Sumber dikemas kini: {src['name']} -> {fix}")
+    return sources
 
 SOURCE_COLS = ["name", "url", "region", "lang", "category", "type", "paid", "active", "last_ok", "last_error"]
 ARTICLE_COLS = [
@@ -255,21 +290,45 @@ def load_seed_sources():
 
 
 # ---------------------------------------------------------------- ambil RSS
-async def fetch(client, sem, url):
+RETRY_STATUS = {429, 500, 502, 503, 504}
+
+
+async def fetch(client, sem, url, pause=0.0):
     async with sem:
-        try:
-            resp = await client.get(url)
-            resp.raise_for_status()
-            return resp.content, None
-        except Exception as exc:  # noqa: BLE001
-            return None, f"{type(exc).__name__}: {str(exc)[:120]}"
+        last_error = None
+        for attempt in range(2):                       # cuba semula sekali
+            try:
+                resp = await client.get(url)
+                if resp.status_code in RETRY_STATUS and attempt == 0:
+                    last_error = f"HTTP {resp.status_code}"
+                    await asyncio.sleep(10 if is_google_news(url) else 3)
+                    continue
+                resp.raise_for_status()
+                if pause:
+                    await asyncio.sleep(pause)
+                return resp.content, None
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
+                last_error = f"{type(exc).__name__}: {str(exc)[:120]}"
+                if attempt == 0:
+                    await asyncio.sleep(3)
+                    continue
+            except Exception as exc:  # noqa: BLE001
+                last_error = f"{type(exc).__name__}: {str(exc)[:120]}"
+                break
+        if pause:
+            await asyncio.sleep(pause)
+        return None, last_error
 
 
 async def fetch_all(urls):
+    """Portal biasa diambil serentak; Google News satu demi satu (elak 429)."""
     sem = asyncio.Semaphore(CONCURRENCY)
+    gnews_sem = asyncio.Semaphore(1)
     headers = {"User-Agent": USER_AGENT, "Accept": "application/rss+xml, application/xml, text/xml, */*"}
     async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True, headers=headers) as client:
-        return await asyncio.gather(*(fetch(client, sem, u) for u in urls))
+        tasks = [fetch(client, gnews_sem, u, pause=1.5) if is_google_news(u) else fetch(client, sem, u)
+                 for u in urls]
+        return await asyncio.gather(*tasks)
 
 
 def entries_from(source, content):
@@ -415,7 +474,7 @@ def main():
     bridge = SheetBridge()
     tabs = bridge.dump()
 
-    sources = read_rows(tabs.get("SOURCES"), SOURCE_COLS) or load_seed_sources()
+    sources = apply_source_fixes(read_rows(tabs.get("SOURCES"), SOURCE_COLS) or load_seed_sources())
     active = [s for s in sources if truthy(s["active"]) and s["url"].startswith("http")]
     print(f"{len(active)} sumber aktif daripada {len(sources)}")
 
