@@ -1,0 +1,82 @@
+# Kaki Foward – pengumpul berita 24 jam (versi percuma)
+
+Kutip berita dari 109 suapan RSS + Google Trends Malaysia setiap 15 minit, simpan dalam Google Sheet hanya 24 jam, dan sediakan API JSON untuk terminal.
+
+```
+GitHub Actions (setiap 15 min)  →  Google Sheet  →  Apps Script Web App (JSON)  →  Terminal (Vercel)
+ collector/collect.py               ARTICLES           apps-script/Code.gs
+```
+
+Kos: RM0. **Tiada Google Cloud atau service account diperlukan.** Apps Script dalam Sheet anda menjadi jambatan: pengumpul di GitHub membaca dan menulis melaluinya dengan kata rahsia `WRITE_KEY`, dan terminal membaca melaluinya dengan `API_KEY` (baca sahaja).
+
+Repo GitHub mesti **awam (public)** supaya minit GitHub Actions percuma tanpa had. Kata rahsia disimpan dalam GitHub Secrets, jadi Sheet anda kekal peribadi.
+
+## Isi folder
+
+| Fail | Fungsi |
+| --- | --- |
+| `collector/collect.py` | Kutip RSS, tapis 24 jam & bahasa, buang duplikat, kategori, skor, label, padam baris tamat |
+| `sources.csv` | 109 sumber (wilayah, topik, kewangan). Diisi ke tab `SOURCES` secara automatik pada larian pertama |
+| `.github/workflows/collect.yml` | Jadual setiap 15 minit + butang jalankan manual |
+| `apps-script/Code.gs` | Jambatan Sheet: dibaca/ditulis oleh pengumpul, dibaca oleh terminal |
+| `requirements.txt` | Pustaka Python |
+
+## Pasang (sekitar 15 minit)
+
+### 1. Google Sheet + Apps Script
+1. Cipta Google Sheet kosong baharu, contohnya "Kaki Foward Data".
+2. Dalam Sheet: **Extensions → Apps Script** → padam kod asal → tampal seluruh `apps-script/Code.gs` → **Save**.
+3. **Project Settings** (ikon gear) → **Script properties** → tambah dua:
+   - `WRITE_KEY` = kata rahsia panjang (contoh: 40 huruf dan nombor rawak). Untuk pengumpul.
+   - `API_KEY` = kata rahsia lain. Untuk terminal (baca sahaja).
+4. **Deploy → New deployment** → ikon gear → **Web app**:
+   - Execute as: **Me**
+   - Who has access: **Anyone**
+   - **Deploy** → **Authorize access** → pilih akaun anda → jika keluar "Google hasn't verified this app", tekan **Advanced → Go to (nama projek)** → **Allow**. Ini skrip anda sendiri.
+5. Salin **Web app URL** (berakhir `/exec`).
+6. Uji di pelayar: `WEB_APP_URL?action=dump&key=WRITE_KEY` → anda patut nampak `{"tabs":{...}}`.
+
+Jika anda ubah `Code.gs` kemudian: **Deploy → Manage deployments → Edit (pensel) → Version: New version → Deploy**. URL kekal sama.
+
+### 2. Repo GitHub
+1. Cipta repo **public** baharu di https://github.com/new, contohnya `kaki-foward-collector`.
+2. Muat naik semua fail dalam folder ini (termasuk folder `.github`).
+3. **Settings → Secrets and variables → Actions → New repository secret**:
+   - `APPS_SCRIPT_URL` = Web app URL dari langkah 1.5
+   - `WRITE_KEY` = kata rahsia yang sama dengan Script property `WRITE_KEY`
+4. Tab **Actions** → pilih `kutip-berita` → **Run workflow**. Larian pertama mencipta tab `SOURCES`, `ARTICLES`, `SEEN`, `RUN_LOG`, `TRENDS` dalam Sheet.
+5. Selepas itu ia berjalan sendiri setiap 15 minit (masa sebenar mungkin lewat beberapa minit, ini biasa untuk jadual GitHub).
+
+### 3. Uji API untuk terminal
+Buka `WEB_APP_URL?key=API_KEY&limit=10` → anda patut nampak JSON berita. URL dan `API_KEY` ini yang akan digunakan oleh terminal di Vercel.
+
+## Urus sumber
+
+Semua sumber ada dalam tab `SOURCES` (bukan dalam kod):
+
+- Tukar `active` kepada `FALSE` untuk matikan satu sumber, atau tambah baris baharu untuk sumber baharu.
+- `last_error` menunjukkan kenapa suapan gagal. Suapan yang gagal lebih 72 jam dimatikan automatik.
+- **Bank Negara Malaysia** dimatikan dahulu: salin URL RSS dari butang RSS di https://www.bnm.gov.my/press-releases ke lajur `url`, kemudian set `active` = `TRUE`.
+- Lajur `paid` = `TRUE` menandakan portal berbayar (FT, Bloomberg, WSJ, Nikkei dan lain-lain). Tajuk, ringkasan dan URL tetap dikutip.
+
+## Peraturan 24 jam
+
+1. Artikel dengan masa terbit lebih 24 jam lalu, atau tanpa masa terbit, ditolak semasa kutipan.
+2. Setiap kitaran memadam baris yang `expires_at` sudah lepas (paling lewat 24 jam 15 minit).
+3. Hash ID artikel yang dipadam disimpan 48 jam dalam tab `SEEN` (hash sahaja, tiada tajuk atau kandungan) supaya tidak masuk semula.
+4. `RUN_LOG` juga hanya simpan 24 jam. Tiada data ditulis ke repo Git.
+
+Nota: sejarah versi Google Sheets masih menyimpan salinan lama dan tidak boleh dimatikan. Jika mahu tiada jejak langsung, cipta Sheet baharu setiap minggu dan buang yang lama.
+
+## Buang duplikat (versi percuma)
+
+- URL sama (selepas buang `utm_*`) → dilangkau.
+- Tajuk serupa ≥ 75% (`TITLE_SIMILARITY` dalam `collect.py`) dalam 12 jam → digabung jadi satu baris. Portal lain masuk ke `other_sources` dan `sources_count` bertambah.
+- Wakil cerita: portal Malaysia diutamakan, kemudian agensi berita.
+- Had: cerita sama dalam BM dan English, atau tajuk yang ditulis sangat berbeza, belum digabung. Ini memerlukan model AI (pengesan maksud) yang lebih sesuai di VPS berbayar.
+
+## Lajur `ARTICLES`
+
+`id, title, url, source, region, lang, category, type, summary, published_at, fetched_at, expires_at, sources_count, other_sources, score, label, paid, used_for, member_ids`
+
+`label` boleh mengandungi `BREAKING` (bawah 2 jam, 3+ portal), `KADAR FAEDAH` (bank pusat atau berita kadar faedah), `TRENDING` (skor ≥ 70).
