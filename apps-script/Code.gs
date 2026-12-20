@@ -19,7 +19,7 @@
  *  category  contoh Kewangan, Sukan
  *  q         carian dalam tajuk/ringkasan
  *  sort      score (lalai) | latest
- *  limit     lalai 100, maks 500
+ *  limit     lalai 100, maks 2000
  *
  * Pemadaman 24 jam diputuskan oleh pengumpul di GitHub Actions (ia menulis semula tab tanpa
  * baris yang tamat), dan baris yang sudah tamat juga ditapis di sini sebagai lapisan kedua.
@@ -82,7 +82,7 @@ function doGet(e) {
   } else {
     articles.sort(function (a, b) { return Number(b.score) - Number(a.score); });
   }
-  var limit = Math.min(Number(p.limit) || 100, 500);
+  var limit = Math.min(Number(p.limit) || 100, 2000);
 
   var out = articles.slice(0, limit).map(function (a) {
     return {
