@@ -103,6 +103,7 @@ ARTICLE_COLS = [
     "id", "title", "url", "source", "region", "lang", "category", "type", "summary",
     "published_at", "fetched_at", "expires_at", "sources_count", "other_sources",
     "score", "label", "paid", "used_for", "member_ids", "image_url",
+    "src_region", "origin_at",
 ]
 SEEN_COLS = ["id", "forget_at"]
 LOG_COLS = ["run_at", "new", "merged", "skipped_duplicate", "deleted", "failed_sources", "total_rows"]
@@ -213,12 +214,29 @@ def classify(title, summary, default):
     return default or "Semasa"
 
 
+def _my_source_names():
+    try:
+        with SOURCES_CSV.open(encoding="utf-8") as fh:
+            return {r["name"].strip().lower() for r in csv.DictReader(fh) if r.get("region") == "Malaysia"}
+    except OSError:
+        return set()
+
+
+MY_SOURCE_NAMES = _my_source_names()
+
+
+def is_my_source(article):
+    return article.get("src_region") == "Malaysia" or article.get("source", "").strip().lower() in MY_SOURCE_NAMES
+
+
 def priority(article):
-    if article["region"] == "Malaysia":
-        return 3
-    if article["source"].lower() in AGENCIES:
-        return 2
-    return 1
+    """Wakil cerita: portal Malaysia dahulu, kemudian agensi berita, kemudian yang terbit paling awal
+    (penerbit asal). Jadi bagi cerita yang dilaporkan banyak portal Malaysia, wakilnya ialah
+    portal Malaysia yang menerbitkannya dahulu."""
+    origin = parse_iso(article.get("origin_at") or article.get("published_at")) or NOW
+    return (1 if is_my_source(article) else 0,
+            1 if article["source"].lower() in AGENCIES else 0,
+            -origin.timestamp())
 
 
 def score_and_label(article, trend_terms):
@@ -399,6 +417,7 @@ def entries_from(source, content):
             "paid": "TRUE" if truthy(source.get("paid")) else "FALSE",
             "used_for": "", "member_ids": "",
             "image_url": "" if is_google_news(source["url"]) else entry_image(entry),
+            "src_region": source.get("region", ""), "origin_at": iso(published),
         })
     return out
 
@@ -424,7 +443,7 @@ def merge_into(story, item):
     if priority(item) > priority(story):
         # item baharu jadi wakil, wakil lama pindah ke other_sources
         others.append(f"{story['source']} | {story['url']}")
-        for key in ("title", "url", "source", "region", "lang", "summary", "paid"):
+        for key in ("title", "url", "source", "region", "lang", "summary", "paid", "src_region", "origin_at"):
             story[key] = item[key]
         if item.get("image_url"):
             story["image_url"] = item["image_url"]
@@ -477,6 +496,10 @@ def process(articles, seen, candidates, trend_terms):
 
     known = set(seen)
     for story in articles:
+        if not story.get("src_region"):        # baris lama sebelum lajur ini wujud
+            story["src_region"] = "Malaysia" if is_my_source(story) else ""
+        if not story.get("origin_at"):
+            story["origin_at"] = story["published_at"]
         known.add(story["id"])
         known.update(filter(None, story["member_ids"].split(";")))
 
