@@ -13,7 +13,6 @@ concurrency:
 
 permissions:
   contents: read
-  actions: write   # untuk langkah keepalive
 
 jobs:
   collect:
@@ -34,9 +33,3 @@ jobs:
           APPS_SCRIPT_URL: ${{ secrets.APPS_SCRIPT_URL }}
           WRITE_KEY: ${{ secrets.WRITE_KEY }}
         run: python collector/collect.py
-
-      # Repo awam: GitHub matikan jadual selepas 60 hari tanpa aktiviti.
-      # Langkah ini memastikan workflow kekal aktif (tiada commit dibuat).
-      - name: Kekalkan jadual aktif
-        if: github.event_name == 'schedule'
-        uses: gautamkrishnar/keepalive-workflow@v2

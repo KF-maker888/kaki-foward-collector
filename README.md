@@ -46,6 +46,7 @@ Jika anda ubah `Code.gs` kemudian: **Deploy → Manage deployments → Edit (pen
    - `WRITE_KEY` = kata rahsia yang sama dengan Script property `WRITE_KEY`
 4. Tab **Actions** → pilih `kutip-berita` → **Run workflow**. Larian pertama mencipta tab `SOURCES`, `ARTICLES`, `SEEN`, `RUN_LOG`, `TRENDS` dalam Sheet.
 5. Selepas itu ia berjalan sendiri setiap 15 minit (masa sebenar mungkin lewat beberapa minit, ini biasa untuk jadual GitHub).
+6. Repo awam: GitHub mematikan jadual selepas 60 hari tanpa aktiviti dalam repo dan menghantar emel amaran dahulu. Buat satu commit kecil (contohnya kemas kini `sources.csv`) atau tekan **Enable workflow** di tab Actions untuk menghidupkannya semula.
 
 ### 3. Uji API untuk terminal
 Buka `WEB_APP_URL?key=API_KEY&limit=10` → anda patut nampak JSON berita. URL dan `API_KEY` ini yang akan digunakan oleh terminal di Vercel.
