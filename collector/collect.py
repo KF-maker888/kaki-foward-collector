@@ -89,7 +89,7 @@ SOURCE_COLS = ["name", "url", "region", "lang", "category", "type", "paid", "act
 ARTICLE_COLS = [
     "id", "title", "url", "source", "region", "lang", "category", "type", "summary",
     "published_at", "fetched_at", "expires_at", "sources_count", "other_sources",
-    "score", "label", "paid", "used_for", "member_ids",
+    "score", "label", "paid", "used_for", "member_ids", "image_url",
 ]
 SEEN_COLS = ["id", "forget_at"]
 LOG_COLS = ["run_at", "new", "merged", "skipped_duplicate", "deleted", "failed_sources", "total_rows"]
@@ -331,6 +331,27 @@ async def fetch_all(urls):
         return await asyncio.gather(*tasks)
 
 
+IMG_RE = re.compile(r"<img[^>]+src=[\"']([^\"']+)", re.I)
+
+
+def entry_image(entry):
+    """Thumbnail dari RSS: media:content, media:thumbnail, enclosure imej, atau <img> pertama dalam ringkasan."""
+    for key in ("media_content", "media_thumbnail"):
+        for m in entry.get(key) or []:
+            url = m.get("url", "")
+            medium = (m.get("medium") or m.get("type") or "image").lower()
+            if url.startswith("http") and ("image" in medium or key == "media_thumbnail"):
+                return url
+    for enc in entry.get("enclosures") or []:
+        if str(enc.get("type", "")).startswith("image") and str(enc.get("href", "")).startswith("http"):
+            return enc["href"]
+    for block in [entry.get("summary", "")] + [c.get("value", "") for c in entry.get("content") or []]:
+        m = IMG_RE.search(block or "")
+        if m and m.group(1).startswith("http") and "feedburner" not in m.group(1) and "1x1" not in m.group(1):
+            return html.unescape(m.group(1))
+    return ""
+
+
 def entries_from(source, content):
     feed = feedparser.parse(content)
     out = []
@@ -363,6 +384,7 @@ def entries_from(source, content):
             "other_sources": "", "score": 0, "label": "",
             "paid": "TRUE" if truthy(source.get("paid")) else "FALSE",
             "used_for": "", "member_ids": "",
+            "image_url": "" if is_google_news(source["url"]) else entry_image(entry),
         })
     return out
 
@@ -390,9 +412,13 @@ def merge_into(story, item):
         others.append(f"{story['source']} | {story['url']}")
         for key in ("title", "url", "source", "region", "lang", "summary", "paid"):
             story[key] = item[key]
+        if item.get("image_url"):
+            story["image_url"] = item["image_url"]
         story["id_display"] = item["id"]
     else:
         others.append(f"{item['source']} | {item['url']}")
+    if not story.get("image_url") and item.get("image_url"):
+        story["image_url"] = item["image_url"]          # ambil gambar dari portal lain jika wakil tiada
     story["other_sources"] = " || ".join(others)
     names = {story["source"].lower()} | {o.split(" | ")[0].lower() for o in others}
     story["sources_count"] = len(names)

@@ -96,7 +96,8 @@ function doGet(e) {
       }),
       score: Number(a.score) || 0,
       labels: String(a.label || '').split(', ').filter(String),
-      paid: String(a.paid).toUpperCase() === 'TRUE'
+      paid: String(a.paid).toUpperCase() === 'TRUE',
+      image: String(a.image_url || '')
     };
   });
 
