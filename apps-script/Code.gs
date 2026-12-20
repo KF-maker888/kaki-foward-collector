@@ -19,13 +19,14 @@
  *  category  contoh Kewangan, Sukan
  *  q         carian dalam tajuk/ringkasan
  *  sort      score (lalai) | latest
- *  limit     lalai 100, maks 2000
+ *  limit     lalai 100, maks 3000
+ *  view      'topics' untuk Bank Cerita
  *
  * Pemadaman 24 jam diputuskan oleh pengumpul di GitHub Actions (ia menulis semula tab tanpa
  * baris yang tamat), dan baris yang sudah tamat juga ditapis di sini sebagai lapisan kedua.
  */
 
-var TABS = ['SOURCES', 'ARTICLES', 'SEEN', 'RUN_LOG', 'TRENDS'];
+var TABS = ['SOURCES', 'ARTICLES', 'SEEN', 'RUN_LOG', 'TRENDS', 'TOPICS'];
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
@@ -47,6 +48,20 @@ function doGet(e) {
   var apiKey = props.getProperty('API_KEY');
   if (apiKey && p.key !== apiKey) {
     return json_({ error: 'unauthorized' });
+  }
+
+  // Bank Cerita (topik kekal): URL?key=API_KEY&view=topics
+  if (p.view === 'topics') {
+    var tb = SpreadsheetApp.getActiveSpreadsheet();
+    var topics = readTab_(tb, 'TOPICS').map(function (t) {
+      return {
+        id: String(t.id), niche: String(t.niche), title: String(t.title), synopsis: String(t.synopsis || ''),
+        region: String(t.region || ''), ref: String(t.ref || ''), added_at: String(t.added_at || ''),
+        hook_count: Number(t.hook_count) || 0, hook_at: String(t.hook_at || ''), hook_title: String(t.hook_title || ''),
+        hook_url: String(t.hook_url || ''), hook_source: String(t.hook_source || '')
+      };
+    });
+    return json_({ topics: topics });
   }
 
   var cache = CacheService.getScriptCache();
@@ -82,7 +97,7 @@ function doGet(e) {
   } else {
     articles.sort(function (a, b) { return Number(b.score) - Number(a.score); });
   }
-  var limit = Math.min(Number(p.limit) || 100, 2000);
+  var limit = Math.min(Number(p.limit) || 100, 3000);
 
   var out = articles.slice(0, limit).map(function (a) {
     return {

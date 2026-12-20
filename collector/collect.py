@@ -49,6 +49,7 @@ USER_AGENT = "KakiFowardCollector/1.0 (+news aggregator; respects robots.txt)"
 TRENDS_URL = "https://trends.google.com/trending/rss?geo=MY"
 
 SOURCES_CSV = Path(__file__).resolve().parent.parent / "sources.csv"
+TOPICS_CSV = Path(__file__).resolve().parent.parent / "topics.csv"
 
 
 def gnews(site, lang="en"):
@@ -106,6 +107,10 @@ ARTICLE_COLS = [
     "src_region", "origin_at",
 ]
 SEEN_COLS = ["id", "forget_at"]
+# Bank Cerita: topik kekal (bukan berita, jadi tidak tertakluk peraturan 24 jam).
+# Lajur hook_* menunjuk berita 24 jam semasa yang menyebut topik itu, dan dikosongkan bila tiada lagi.
+TOPIC_COLS = ["id", "niche", "title", "synopsis", "region", "keywords", "ref", "added_at",
+              "hook_count", "hook_at", "hook_title", "hook_url", "hook_source"]
 LOG_COLS = ["run_at", "new", "merged", "skipped_duplicate", "deleted", "failed_sources", "total_rows"]
 TREND_COLS = ["rank", "term", "traffic", "fetched_at"]
 
@@ -533,6 +538,45 @@ def process(articles, seen, candidates, trend_terms):
 
 
 # ---------------------------------------------------------------- utama
+def load_seed_topics():
+    try:
+        with TOPICS_CSV.open(encoding="utf-8") as fh:
+            return list(csv.DictReader(fh))
+    except OSError:
+        return []
+
+
+def merge_topics(sheet_topics):
+    """Topik dalam Sheet dikekalkan (termasuk yang anda tambah sendiri); topik baharu dari topics.csv ditambah."""
+    topics = [t for t in sheet_topics if t.get("id") and t.get("title")]
+    have = {t["id"] for t in topics}
+    for row in load_seed_topics():
+        if row["id"] not in have:
+            row["added_at"] = iso(NOW)
+            topics.append(row)
+    return topics
+
+
+def topic_patterns(topic):
+    words = [k.strip() for k in (topic.get("keywords") or "").split("|") if len(k.strip()) >= 3]
+    return [re.compile(r"(?<![\w])" + re.escape(w) + r"(?![\w])", re.I) for w in words]
+
+
+def update_topic_hooks(topics, articles):
+    """Tanda topik yang 'kembali dalam berita' berdasarkan berita 24 jam semasa sahaja."""
+    for topic in topics:
+        pats = topic_patterns(topic)
+        hits = [a for a in articles if pats and any(p.search(f"{a['title']} {a['summary']}") for p in pats)]
+        hits.sort(key=lambda a: a["published_at"], reverse=True)
+        topic["hook_count"] = str(len(hits)) if hits else ""
+        top = hits[0] if hits else {}
+        topic["hook_at"] = top.get("published_at", "")
+        topic["hook_title"] = top.get("title", "")
+        topic["hook_url"] = top.get("url", "")
+        topic["hook_source"] = top.get("source", "")
+    return topics
+
+
 def main():
     bridge = SheetBridge()
     tabs = bridge.dump()
@@ -568,7 +612,11 @@ def main():
             if (parse_iso(r["run_at"]) or NOW) > NOW - MAX_AGE]          # log pun 24 jam sahaja
     logs.append({"run_at": iso(NOW), **stats, "failed_sources": failed, "total_rows": len(articles)})
 
+    topics = update_topic_hooks(merge_topics(read_rows(tabs.get("TOPICS"), TOPIC_COLS)), articles)
+    print(f"Bank Cerita: {len(topics)} topik, {sum(1 for t in topics if t['hook_count'])} kembali dalam berita")
+
     tables = {
+        "TOPICS": to_values(TOPIC_COLS, topics),
         "ARTICLES": to_values(ARTICLE_COLS, articles),
         "SEEN": to_values(SEEN_COLS, [{"id": k, "forget_at": v} for k, v in seen.items()]),
         "SOURCES": to_values(SOURCE_COLS, sources),
