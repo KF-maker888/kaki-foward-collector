@@ -74,6 +74,18 @@ CATEGORY_RULES = [
     ("Teknologi", r"\bai\b|artificial intelligence|semiconductor|\bchips?\b|smartphone|telefon pintar|software|cyber|show hn|openai|nvidia|apple|google"),
     ("Viral", r"tular|viral|netizen"),
 ]
+# Berita dari portal Malaysia hanya dikira "Malaysia" jika isinya memang tentang Malaysia.
+MY_RE = re.compile(
+    r"malaysia|kuala lumpur|\bkl\b|putrajaya|selangor|johor|penang|pulau pinang|sabah|sarawak|kedah|"
+    r"kelantan|terengganu|pahang|perak|melaka|malacca|negeri sembilan|perlis|labuan|cyberjaya|shah alam|"
+    r"petaling|klang|ipoh|kuching|kota kinabalu|seremban|langkawi|ringgit|\brm ?\d|bursa|bernama|pdrm|"
+    r"\bmacc\b|\bsprm\b|agong|sultan|dewan rakyat|dewan negara|parlimen|\bumno\b|\bpkr\b|\bdap\b|"
+    r"bersatu|perikatan|pakatan|barisan nasional|anwar|petronas|\bepf\b|\bkwsp\b|\bspm\b|felda|"
+    r"bank negara|\bbnm\b|\bopr\b|harimau malaya|\bjpj\b|\bkkm\b|\bjkr\b|\bbomba\b|\bmrt\b|\blrt\b",
+    re.I,
+)
+GLOBAL_REGION = "Global"
+
 RATE_RE = re.compile(r"\bopr\b|interest rate|kadar faedah|rate decision|rate cut|rate hike|monetary policy", re.I)
 
 NOW = datetime.now(timezone.utc)
@@ -136,6 +148,13 @@ def language_ok(region, text):
         return detect(text) == "en"
     except Exception:
         return True
+
+
+def resolve_region(region, title, summary):
+    """Portal Malaysia yang siar berita dunia -> Global (bukan Malaysia)."""
+    if region == "Malaysia" and not MY_RE.search(f"{title} {summary}"):
+        return GLOBAL_REGION
+    return region
 
 
 def classify(title, summary, default):
@@ -277,7 +296,7 @@ def entries_from(source, content):
         url = normalize_url(link)
         out.append({
             "id": make_id(url), "title": title, "url": url, "source": source_name,
-            "region": source["region"], "lang": source.get("lang") or "en",
+            "region": resolve_region(source["region"], title, summary), "lang": source.get("lang") or "en",
             "category": classify(title, summary, source.get("category")),
             "type": source.get("type") or "news", "summary": summary,
             "published_at": iso(published), "fetched_at": iso(NOW),
@@ -385,6 +404,7 @@ def process(articles, seen, candidates, trend_terms):
     # 3) skor & label untuk semua baris (skor menurun ikut umur)
     for story in articles:
         story.pop("id_display", None)
+        story["region"] = resolve_region(story["region"], story["title"], story["summary"])  # betulkan baris lama juga
         score_and_label(story, trend_terms)
     articles.sort(key=lambda s: (-int(s["score"]), s["published_at"]))
     return articles, seen, stats
