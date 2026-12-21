@@ -19,7 +19,7 @@
  *  category  contoh Kewangan, Sukan
  *  q         carian dalam tajuk/ringkasan
  *  sort      score (lalai) | latest
- *  limit     lalai 100, maks 3000
+ *  limit     lalai 100, maks 5000
  *  view      'topics' untuk Bank Cerita
  *
  * Pemadaman 24 jam diputuskan oleh pengumpul di GitHub Actions (ia menulis semula tab tanpa
@@ -97,7 +97,7 @@ function doGet(e) {
   } else {
     articles.sort(function (a, b) { return Number(b.score) - Number(a.score); });
   }
-  var limit = Math.min(Number(p.limit) || 100, 3000);
+  var limit = Math.min(Number(p.limit) || 100, 5000);
 
   var out = articles.slice(0, limit).map(function (a) {
     return {

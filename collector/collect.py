@@ -549,9 +549,12 @@ def load_seed_topics():
 def merge_topics(sheet_topics):
     """Topik dalam Sheet dikekalkan (termasuk yang anda tambah sendiri); topik baharu dari topics.csv ditambah."""
     topics = [t for t in sheet_topics if t.get("id") and t.get("title")]
-    have = {t["id"] for t in topics}
+    by_id = {t["id"]: t for t in topics}
     for row in load_seed_topics():
-        if row["id"] not in have:
+        if row["id"] in by_id:
+            # topik dari repo: kemas kini maklumatnya (contoh kata kunci yang dibetulkan)
+            by_id[row["id"]].update({k: row[k] for k in ("niche", "title", "synopsis", "region", "keywords", "ref")})
+        else:
             row["added_at"] = iso(NOW)
             topics.append(row)
     return topics
