@@ -96,3 +96,17 @@ Nota: sejarah versi Google Sheets masih menyimpan salinan lama dan tidak boleh d
 `id, title, url, source, region, lang, category, type, summary, published_at, fetched_at, expires_at, sources_count, other_sources, score, label, paid, used_for, member_ids`
 
 `label` boleh mengandungi `BREAKING` (bawah 2 jam, 3+ portal), `KADAR FAEDAH` (bank pusat atau berita kadar faedah), `TRENDING` (skor ≥ 70).
+
+
+### 5. Kemas kini automatik Apps Script (sekali sahaja)
+Selepas ini, setiap perubahan pada `apps-script/Code.gs` dalam repo masuk sendiri ke Apps Script dalam masa 1 jam, dan URL `/exec` kekal sama.
+
+1. Hidupkan **Google Apps Script API**: https://script.google.com/home/usersettings
+2. Dalam editor Apps Script: **Project Settings** > tandakan **Show "appsscript.json" manifest file in editor**. Buka `appsscript.json` dan ganti isinya dengan `apps-script/appsscript.json` dari repo.
+3. Ganti `Code.gs` dengan versi terkini dari repo (kali terakhir secara manual).
+4. Tambah fail skrip baru `Kemaskini` dan tampal isi `apps-script/Kemaskini.gs`.
+5. Pilih fungsi **pasangKemaskini** > **Run** > benarkan kebenaran.
+6. Semak Execution log: patut keluar "Pengemas kini dipasang (setiap jam)".
+
+Hanya `Code.gs` yang diganti secara automatik. Untuk kemas kini serta-merta, Run `kemaskiniSekarang`. Untuk mematikan, Run `buangKemaskini`.
+Status terakhir disimpan dalam Script properties `KM_LAST_UPDATE` dan `KM_LAST_ERROR`.
