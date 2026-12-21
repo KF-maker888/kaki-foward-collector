@@ -20,7 +20,7 @@
  *  q         carian dalam tajuk/ringkasan
  *  sort      score (lalai) | latest
  *  limit     lalai 100, maks 5000
- *  view      'topics' untuk Bank Cerita
+ *  view      'topics' untuk Bank Cerita, 'cerita' untuk Cerita Pilihan (tab CERITA)
  *
  * Pemadaman 24 jam diputuskan oleh pengumpul di GitHub Actions (ia menulis semula tab tanpa
  * baris yang tamat), dan baris yang sudah tamat juga ditapis di sini sebagai lapisan kedua.
@@ -62,6 +62,20 @@ function doGet(e) {
       };
     });
     return json_({ topics: topics });
+  }
+
+  // Cerita Pilihan (berita storytelling harian): URL?key=API_KEY&view=cerita
+  // Tab CERITA diisi oleh tugasan harian Claude, bukan oleh pengumpul RSS, jadi ia tiada dalam TABS.
+  if (p.view === 'cerita') {
+    var cerita = readTab_(SpreadsheetApp.getActiveSpreadsheet(), 'CERITA').slice(-300).map(function (c) {
+      return {
+        id: String(c.id), collected_at: ymd_(c.collected_at), label: String(c.label || 'Lain-lain'), niche: String(c.niche || ''),
+        score: Number(c.score) || 0, title: String(c.title || ''), angle: String(c.angle || ''),
+        fact_status: String(c.fact_status || ''), source: String(c.source || ''), published_at: ymd_(c.published_at),
+        url: String(c.url || ''), note: String(c.note || '')
+      };
+    });
+    return json_({ cerita: cerita });
   }
 
   var cache = CacheService.getScriptCache();
@@ -188,6 +202,11 @@ function readTab_(book, name) {
     header.forEach(function (h, i) { o[h] = r[i]; });
     return o;
   });
+}
+
+/** Sheets boleh menukar '2026-12-21' kepada tarikh sebenar: pulangkan semula sebagai teks yyyy-mm-dd. */
+function ymd_(v) {
+  return v instanceof Date ? Utilities.formatDate(v, SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), 'yyyy-MM-dd') : String(v || '');
 }
 
 function sourceHealth_(book) {
