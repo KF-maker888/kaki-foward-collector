@@ -80,6 +80,8 @@ SOURCE_FIXES = {
     "https://finance.yahoo.com/news/rssindex": {"active": "FALSE"},
     "https://www.scmp.com/rss/323439/feed": {"url": gnews("koreatimes.co.kr")},   # Korea Times tersalah URL
     "https://en.yna.co.kr/RSS/economy.xml": {"active": "FALSE"},
+    # suapan terus menolak pengumpul (403); 30 hari kerana ada dalam LONG_SOURCES
+    "https://www.malaysiandefence.com/feed/": {"url": gnews("malaysiandefence.com").replace("when:1d", "when:30d")},
 }
 
 
@@ -416,6 +418,9 @@ def entries_from(source, content):
             source_name = publisher or source_name
         if special:
             title = re.sub(r"\s*\[\d+\]$", "", title)     # bilangan komen di hujung tajuk
+            source_name = source["name"]
+            if title.endswith(" Archives"):                 # halaman arkib, bukan artikel
+                continue
         summary = clean_text(entry.get("summary"), 300)
         if not language_ok(source["region"], f"{title}. {summary}"):
             continue

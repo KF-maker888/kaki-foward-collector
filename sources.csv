@@ -128,4 +128,4 @@ Forbes,https://news.google.com/rss/search?q=site:forbes.com+when:1d&hl=en-MY&gl=
 Business Insider,https://news.google.com/rss/search?q=site:businessinsider.com+when:1d&hl=en-MY&gl=MY&ceid=MY:en,Amerika Utara,en,Kewangan,feature,FALSE,TRUE,,
 Tech in Asia,https://news.google.com/rss/search?q=site:techinasia.com+when:1d&hl=en-MY&gl=MY&ceid=MY:en,ASEAN,en,Teknologi,feature,FALSE,TRUE,,
 Rest of World,https://news.google.com/rss/search?q=site:restofworld.org+when:1d&hl=en-MY&gl=MY&ceid=MY:en,Global,en,Teknologi,feature,FALSE,TRUE,,
-Malaysian Defence,https://www.malaysiandefence.com/feed/,Malaysia,en,Geopolitik,news,FALSE,TRUE,,
+Malaysian Defence,https://news.google.com/rss/search?q=site:malaysiandefence.com+when:30d&hl=en-MY&gl=MY&ceid=MY:en,Malaysia,en,Geopolitik,news,FALSE,TRUE,,
