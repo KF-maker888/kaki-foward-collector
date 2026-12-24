@@ -41,6 +41,9 @@ except ImportError:  # bahasa tidak ditapis jika pustaka tiada
 
 # ---------------------------------------------------------------- tetapan
 MAX_AGE = timedelta(hours=24)
+# Laman khusus yang jarang terbit: disimpan lebih lama daripada 24 jam, kategorinya tetap, dan tidak digabung
+# dengan cerita portal lain (kerana gabungan mengikut had 24 jam).
+LONG_SOURCES = {"malaysian defence": timedelta(days=30)}
 SEEN_KEEP = timedelta(hours=48)          # hash sahaja, tanpa kandungan
 TITLE_SIMILARITY = 75                     # 0-100, makin tinggi makin ketat
 DEDUP_WINDOW = timedelta(hours=12)        # cerita sama mesti dalam tempoh ini
@@ -394,13 +397,15 @@ def entry_image(entry):
 def entries_from(source, content):
     feed = feedparser.parse(content)
     out = []
+    special = LONG_SOURCES.get(source["name"].strip().lower())
+    max_age = special or MAX_AGE
     for entry in feed.entries:
         link = entry.get("link") or ""
         title = clean_text(entry.get("title"))
         published = entry_time(entry)
         if not link or not title or not published:
             continue                                   # tiada masa terbit sah -> tolak
-        if published > NOW + timedelta(hours=1) or NOW - published > MAX_AGE:
+        if published > NOW + timedelta(hours=1) or NOW - published > max_age:
             continue                                   # pintu masuk 24 jam
         source_name = source["name"]
         if is_google_news(source["url"]):
@@ -409,6 +414,8 @@ def entries_from(source, content):
                 title, tail = title.rsplit(" - ", 1)
                 publisher = publisher or tail
             source_name = publisher or source_name
+        if special:
+            title = re.sub(r"\s*\[\d+\]$", "", title)     # bilangan komen di hujung tajuk
         summary = clean_text(entry.get("summary"), 300)
         if not language_ok(source["region"], f"{title}. {summary}"):
             continue
@@ -416,10 +423,10 @@ def entries_from(source, content):
         out.append({
             "id": make_id(url), "title": title, "url": url, "source": source_name,
             "region": resolve_region(source["region"], title, summary), "lang": source.get("lang") or "en",
-            "category": classify(title, summary, source.get("category")),
+            "category": source.get("category") if special else classify(title, summary, source.get("category")),
             "type": source.get("type") or "news", "summary": summary,
             "published_at": iso(published), "fetched_at": iso(NOW),
-            "expires_at": iso(published + MAX_AGE), "sources_count": 1,
+            "expires_at": iso(published + max_age), "sources_count": 1,
             "other_sources": "", "score": 0, "label": "",
             "paid": "TRUE" if truthy(source.get("paid")) else "FALSE",
             "used_for": "", "member_ids": "",
@@ -473,7 +480,11 @@ def find_same_story(item, stories):
     item_title = norm_title(item["title"])
     item_time = parse_iso(item["published_at"])
     best, best_score = None, 0
+    if item["source"].lower() in LONG_SOURCES:
+        return None
     for story in stories:
+        if story["source"].lower() in LONG_SOURCES:
+            continue
         story_time = parse_iso(story["published_at"])
         if story_time and item_time and abs(story_time - item_time) > DEDUP_WINDOW:
             continue
@@ -569,6 +580,7 @@ def topic_patterns(topic):
 
 def update_topic_hooks(topics, articles):
     """Tanda topik yang 'kembali dalam berita' berdasarkan berita 24 jam semasa sahaja."""
+    articles = [a for a in articles if NOW - (parse_iso(a["published_at"]) or NOW) <= MAX_AGE]
     for topic in topics:
         pats = topic_patterns(topic)
         hits = [a for a in articles if pats and any(p.search(f"{a['title']} {a['summary']}") for p in pats)]
