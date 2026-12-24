@@ -10,4 +10,4 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
-      - run: pip install httpx==0.28.1 && python probe/p.py
+      - run: pip install -r requirements.txt && python probe/p.py

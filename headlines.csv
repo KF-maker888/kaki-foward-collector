@@ -1,0 +1,19 @@
+name,url,region,lang,category,paid,pattern
+Sinar Harian,https://www.sinarharian.com.my/,Malaysia,ms,Semasa,FALSE,/article/\d+/
+Astro Awani,https://www.astroawani.com/,Malaysia,ms,Semasa,FALSE,/berita-[\w-]+/(?!berita-tempatan-pilihan)[\w-]{20}
+Kosmo,https://www.kosmo.com.my/,Malaysia,ms,Semasa,FALSE,/20\d\d/\d\d/\d\d/
+Utusan Malaysia,https://www.utusan.com.my/,Malaysia,ms,Semasa,FALSE,/20\d\d/\d\d/[\w-]{12}
+Free Malaysia Today,https://www.freemalaysiatoday.com/,Malaysia,en,Semasa,FALSE,/category/nation/20\d\d/\d\d/\d\d/
+Malaysiakini,https://www.malaysiakini.com/en,Malaysia,en,Semasa,TRUE,/news/\d+
+Malay Mail,https://www.malaymail.com/,Malaysia,en,Semasa,FALSE,/news/[\w-]+/20\d\d/\d\d/\d\d/
+The Star,https://www.thestar.com.my/,Malaysia,en,Semasa,FALSE,/news/[\w-]+/20\d\d/\d\d/\d\d/
+Bernama,https://www.bernama.com/en/,Malaysia,en,Semasa,FALSE,news\.php\?id=\d+
+MalaysiaNow,https://www.malaysianow.com/,Malaysia,en,Semasa,FALSE,/news/20\d\d/\d\d/\d\d/
+CNA,https://www.channelnewsasia.com/,ASEAN,en,Semasa,FALSE,/[\w-]+/[\w-]+-\d{6}
+The Straits Times,https://www.straitstimes.com/global,ASEAN,en,Semasa,FALSE,straitstimes\.com/(?!multimedia)[\w-]+/[\w/-]{25}
+Bangkok Post,https://www.bangkokpost.com/,ASEAN,en,Semasa,FALSE,/\d{7}/[\w-]+
+SCMP,https://www.scmp.com/,China,en,Semasa,TRUE,/article/\d+/
+BBC News,https://www.bbc.com/news,UK,en,Semasa,FALSE,/news/(articles|live)/
+Al Jazeera,https://www.aljazeera.com/,Timur Tengah,en,Geopolitik,FALSE,/20\d\d/\d+/\d+/
+CNN,https://edition.cnn.com/,Amerika Utara,en,Semasa,FALSE,/20\d\d/\d\d/\d\d/(?!.*/video/)
+CNBC,https://www.cnbc.com/world/,Amerika Utara,en,Kewangan,FALSE,/20\d\d/\d\d/\d\d/
