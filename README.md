@@ -114,3 +114,7 @@ Status terakhir disimpan dalam Script properties `KM_LAST_UPDATE` dan `KM_LAST_E
 ## Bacaan Sumber
 
 Menu di bawah Bank Cerita dalam terminal. Senarai sumber ada dalam `bacaan.csv`; tambah satu baris RSS (`kind` = `rss`) untuk sumber baharu. Pengumpul menyimpan 30 item terkini setiap sumber dalam tab `BACAAN`.
+
+## Headline utama
+
+Setiap kitaran, 3 cerita teratas di muka depan setiap portal dalam `headlines.csv` ditanda `HEADLINE` dan masuk ke "Viral sekarang". Label kekal 6 jam selepas cerita turun dari muka depan. Lajur `pattern` ialah regex URL artikel portal itu.
