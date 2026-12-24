@@ -31,6 +31,8 @@ import feedparser
 import httpx
 from rapidfuzz import fuzz
 
+from bacaan import BACAAN_COLS, load_bacaan_seed, load_bacaan_sources, update_bacaan
+
 try:
     from langdetect import DetectorFactory, detect
     DetectorFactory.seed = 0
@@ -625,6 +627,15 @@ def main():
         "SOURCES": to_values(SOURCE_COLS, sources),
         "RUN_LOG": to_values(LOG_COLS, logs),
     }
+    # Bacaan Sumber (bacaan.csv). Hanya ditulis bila tab dapat dibaca, supaya item lama tidak terpadam.
+    if "BACAAN" in tabs:
+        reading = load_bacaan_sources()
+        pages = asyncio.run(fetch_all([s["url"] for s in reading]))
+        saved = read_rows(tabs.get("BACAAN"), BACAAN_COLS) or load_bacaan_seed()
+        rows = update_bacaan(saved, reading, pages, NOW, normalize_url, make_id)
+        if rows:
+            tables["BACAAN"] = to_values(BACAAN_COLS, rows)
+
     if trends:
         tables["TRENDS"] = to_values(TREND_COLS, trends)
     bridge.write(tables)

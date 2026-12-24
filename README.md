@@ -110,3 +110,7 @@ Selepas ini, setiap perubahan pada `apps-script/Code.gs` dalam repo masuk sendir
 
 Hanya `Code.gs` yang diganti secara automatik. Untuk kemas kini serta-merta, Run `kemaskiniSekarang`. Untuk mematikan, Run `buangKemaskini`.
 Status terakhir disimpan dalam Script properties `KM_LAST_UPDATE` dan `KM_LAST_ERROR`.
+
+## Bacaan Sumber
+
+Menu di bawah Bank Cerita dalam terminal. Senarai sumber ada dalam `bacaan.csv`; tambah satu baris RSS (`kind` = `rss`) untuk sumber baharu. Pengumpul menyimpan 30 item terkini setiap sumber dalam tab `BACAAN`.

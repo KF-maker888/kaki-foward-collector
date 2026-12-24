@@ -20,7 +20,8 @@
  *  q         carian dalam tajuk/ringkasan
  *  sort      score (lalai) | latest
  *  limit     lalai 100, maks 5000
- *  view      'topics' untuk Bank Cerita, 'cerita' untuk Cerita Pilihan (tab CERITA)
+ *  view      'topics' untuk Bank Cerita, 'cerita' untuk Cerita Pilihan (tab CERITA),
+ *            'bacaan' untuk Bacaan Sumber (tab BACAAN)
  *  action    'kumpul' + label=<label> : butang Kumpul dalam terminal (perlu FIRECRAWL_API_KEY dalam Script properties)
  *
  * Butang Kumpul: cari berita untuk satu label (Firecrawl) atau siaran viral Reddit, dan TAMBAH baris ke tab CERITA.
@@ -32,7 +33,7 @@
  * baris yang tamat), dan baris yang sudah tamat juga ditapis di sini sebagai lapisan kedua.
  */
 
-var TABS = ['SOURCES', 'ARTICLES', 'SEEN', 'RUN_LOG', 'TRENDS', 'TOPICS'];
+var TABS = ['SOURCES', 'ARTICLES', 'SEEN', 'RUN_LOG', 'TRENDS', 'TOPICS', 'BACAAN'];
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
@@ -71,6 +72,17 @@ function doGet(e) {
       };
     });
     return json_({ topics: topics });
+  }
+
+  // Bacaan Sumber (artikel dan video dari bacaan.csv): URL?key=API_KEY&view=bacaan
+  if (p.view === 'bacaan') {
+    return json_({ bacaan: readTab_(SpreadsheetApp.getActiveSpreadsheet(), 'BACAAN').map(function (b) {
+      return {
+        id: String(b.id), source: String(b.source || ''), type: String(b.type || ''), title: String(b.title || ''),
+        summary: String(b.summary || ''), url: String(b.url || ''),
+        published_at: String(b.published_at || ''), added_at: String(b.added_at || '')
+      };
+    }) });
   }
 
   // Cerita Pilihan (berita storytelling harian): URL?key=API_KEY&view=cerita
