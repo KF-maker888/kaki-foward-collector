@@ -21,6 +21,12 @@
  *  sort      score (lalai) | latest
  *  limit     lalai 100, maks 5000
  *  view      'topics' untuk Bank Cerita, 'cerita' untuk Cerita Pilihan (tab CERITA)
+ *  action    'kumpul' + label=<label> : butang Kumpul dalam terminal (perlu FIRECRAWL_API_KEY dalam Script properties)
+ *
+ * Butang Kumpul: cari berita untuk satu label (Firecrawl) atau siaran viral Reddit, dan TAMBAH baris ke tab CERITA.
+ * Baris dari butang ditanda [KF-BTN <masa>] dalam lajur note dan dipadam selepas 24 jam
+ * (setiap kali terminal membaca Cerita Pilihan, setiap kali butang ditekan, dan setiap jam jika
+ * pasangPembersihCerita dijalankan sekali). Baris dari tugasan harian Claude tidak disentuh.
  *
  * Pemadaman 24 jam diputuskan oleh pengumpul di GitHub Actions (ia menulis semula tab tanpa
  * baris yang tamat), dan baris yang sudah tamat juga ditapis di sini sebagai lapisan kedua.
@@ -50,6 +56,9 @@ function doGet(e) {
     return json_({ error: 'unauthorized' });
   }
 
+  // Butang "Kumpul" dalam terminal: URL?key=API_KEY&action=kumpul&label=Kewangan
+  if (p.action === 'kumpul') return json_(kumpul_(String(p.label || '')));
+
   // Bank Cerita (topik kekal): URL?key=API_KEY&view=topics
   if (p.view === 'topics') {
     var tb = SpreadsheetApp.getActiveSpreadsheet();
@@ -67,7 +76,10 @@ function doGet(e) {
   // Cerita Pilihan (berita storytelling harian): URL?key=API_KEY&view=cerita
   // Tab CERITA diisi oleh tugasan harian Claude, bukan oleh pengumpul RSS, jadi ia tiada dalam TABS.
   if (p.view === 'cerita') {
-    var cerita = readTab_(SpreadsheetApp.getActiveSpreadsheet(), 'CERITA').slice(-300).map(function (c) {
+    try { bersihCerita(); } catch (err) { /* sibuk atau gagal: cuba lagi pada panggilan seterusnya */ }
+    var cerita = readTab_(SpreadsheetApp.getActiveSpreadsheet(), 'CERITA').filter(function (c) {
+      return !kumpulTamat_(c.note);                            // lapisan kedua peraturan 24 jam butang
+    }).slice(-300).map(function (c) {
       return {
         id: String(c.id), collected_at: ymd_(c.collected_at), label: String(c.label || 'Lain-lain'), niche: String(c.niche || ''),
         score: Number(c.score) || 0, title: String(c.title || ''), angle: String(c.angle || ''),
@@ -218,4 +230,226 @@ function sourceHealth_(book) {
 
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// ======================= Kumpul Cerita (butang dalam terminal) =======================
+// Kata kunci ikut label (salinan tab "Kata Kunci" dalam Bank Cerita Storytelling).
+// d = carian 24 jam terakhir, w = 7 hari terakhir. Tambah/ubah di sini, kemudian push ke GitHub.
+var KUMPUL_KW = {
+  'Kewangan': [['Skandal kewangan', 'accounting fraud scandal company', 'd'], ['Pengubahan wang', 'money laundering charged', 'd'],
+    ['Kripto', 'crypto fraud stolen funds', 'w'], ['Ponzi', 'Ponzi scheme investors', 'w']],
+  'Bisnes': [['Bisnes jatuh', 'startup founder collapse bankruptcy', 'w'], ['Syarikat berjaya', 'how company became billion dollar empire', 'w'],
+    ['Pengasas berkuasa', 'founder CEO ousted', 'w'], ['Kegagalan bilion', 'company collapse billions lost', 'w'],
+    ['Pengasas berkuasa', 'founder downfall', 'w'], ['Syarikat berjaya', 'brand comeback turnaround story', 'w']],
+  'Jenayah': [['Jenayah sebenar', 'cold case solved DNA', 'd'], ['Rompakan', 'museum heist stolen', 'w'], ['Scam cinta', 'romance scam victim', 'w']],
+  'Teknologi': [['Siber', 'hacker arrested cyberattack', 'd'], ['Teknologi rumit', 'inside the technology behind', 'w']],
+  'Sains': [['Sains', 'scientists surprised discovery', 'w']],
+  'Alam Sekitar': [['Alam sekitar', 'wildlife conservation rare species', 'w']],
+  'Sukan': [['Sukan', 'underdog athlete makes history', 'w']],
+  'Sejarah': [['Misteri', 'decades-old mystery solved', 'd'], ['Arkeologi', 'archaeologists discover ancient', 'd'],
+    ['Dokumen rahsia', 'declassified documents reveal history', 'w']],
+  'Geopolitik': [['Perisikan', 'spy espionage arrested', 'w'], ['Sekatan', 'sanctions evasion network', 'w']],
+  'Kemanusiaan': [['Survival', 'survivor rescued after days', 'w'], ['Kemanusiaan', 'reunited after decades', 'w']],
+  'Perang': [['Perang', 'World War II soldier', 'd']],
+  'Pertahanan': [['Pertahanan', 'navy submarine warship new weapon', 'd']],
+  'Angkasa': [['Angkasa', 'astronomers discover space mission', 'w']],
+  'Kesihatan': [['Kesihatan', 'rare disease mystery patient doctors', 'w']],
+  'Penerbangan & Maritim': [['Penerbangan & maritim', 'shipwreck found plane crash investigation', 'w']],
+  'Budaya & Makanan': [['Budaya & makanan', 'centuries-old tradition last craftsman', 'w']]
+};
+var KUMPUL_VIRAL = 'Viral Reddit';
+var KUMPUL_SUBS = { worldnews: 'Geopolitik', todayilearned: 'Sejarah', nottheonion: 'Kemanusiaan', interestingasfuck: 'Sains',
+  UpliftingNews: 'Kemanusiaan', malaysia: 'Kemanusiaan', UnresolvedMysteries: 'Jenayah' };
+var KUMPUL_TTL_MS = 24 * 3600 * 1000;
+var KUMPUL_MAX_KW = 3, KUMPUL_MAX = 10, KUMPUL_PER_SUB = 3;
+var KUMPUL_BLOCK_DOM = ['google.com', 'facebook.com', 'instagram.com', 'tiktok.com', 'x.com', 'twitter.com', 'youtube.com',
+  'reddit.com', 'wikipedia.org', 'threads.net', 'threads.com', 'linkedin.com', 'pinterest.com', 'imdb.com'];
+var KUMPUL_BLOCK_RE = /\b(recipe|recipes|odds|betting|picks|predictions?|horoscope|sponsored|press release|review:|top \d+|\d+ best)\b/i;
+var CERITA_HEAD = ['id', 'collected_at', 'niche', 'label', 'score', 'title', 'angle', 'fact_status', 'source', 'published_at', 'url', 'status', 'note'];
+
+function kumpul_(label) {
+  if (label !== KUMPUL_VIRAL && !KUMPUL_KW[label]) return { ok: false, error: 'Label tidak dikenali: ' + label };
+  var cache = CacheService.getScriptCache();
+  if (cache.get('kumpul:' + label)) return { ok: false, error: 'Baru sahaja dikumpul. Cuba lagi selepas 3 minit.' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: false, error: 'Ada pengumpulan lain sedang berjalan. Cuba sekejap lagi.' };
+  try {
+    var deleted = bersihCeritaLocked_();
+    var sh = ceritaSheet_();
+    var values = sh.getLastRow() > 0 ? sh.getDataRange().getDisplayValues() : [CERITA_HEAD];
+    var head = values[0].map(function (h) { return String(h).trim().toLowerCase(); });
+    var col = function (n) { return head.indexOf(n); };
+    var seen = {};
+    values.slice(1).forEach(function (r) {
+      if (col('url') >= 0 && r[col('url')]) seen[kumpulUrl_(r[col('url')])] = 1;
+      if (col('title') >= 0 && r[col('title')]) seen[kumpulKey_(r[col('title')])] = 1;
+    });
+    var res = label === KUMPUL_VIRAL ? kumpulViral_(seen) : kumpulBerita_(label, seen);
+
+    var now = new Date();
+    var tz = 'Asia/Kuala_Lumpur';
+    var today = Utilities.formatDate(now, tz, 'yyyy-MM-dd'), compact = today.replace(/-/g, '');
+    var maxN = 0;
+    values.slice(1).forEach(function (r) {
+      var m = String(r[col('id')] || '').match(new RegExp('^C' + compact + '-(\\d+)$'));
+      if (m) maxN = Math.max(maxN, Number(m[1]));
+    });
+    var tag = '[KF-BTN ' + now.toISOString() + '] Butang terminal, dipadam auto selepas 24 jam; ';
+    var out = res.rows.map(function (r, i) {
+      var o = {
+        id: 'C' + compact + '-' + ('0' + (maxN + i + 1)).slice(-2), collected_at: today, niche: r.niche, label: r.label,
+        score: '', title: kumpulTitle_(r.title), angle: '', fact_status: r.status, source: r.source,
+        published_at: r.published, url: r.url, status: 'Baru', note: kumpulText_(tag + r.note)
+      };
+      return head.map(function (h) { return o.hasOwnProperty(h) ? String(o[h]) : ''; });
+    });
+    if (out.length) {
+      var range = sh.getRange(sh.getLastRow() + 1, 1, out.length, head.length);
+      range.setNumberFormat('@');
+      range.setValues(out);
+    }
+    cache.put('kumpul:' + label, '1', 180);
+    return { ok: true, label: label, added: out.length, credits: res.credits, empty: res.empty, skipped_google: res.google,
+      failed: res.failed, deleted: deleted };
+  } catch (err) {
+    return { ok: false, error: String(err && err.message || err) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function kumpulBerita_(label, seen) {
+  var key = PropertiesService.getScriptProperties().getProperty('FIRECRAWL_API_KEY');
+  if (!key) throw new Error('FIRECRAWL_API_KEY belum ditetapkan dalam Script properties');
+  var rows = [], empty = [], credits = 0, google = 0;
+  KUMPUL_KW[label].forEach(function (k) {
+    if (rows.length >= KUMPUL_MAX) return;
+    var resp = UrlFetchApp.fetch('https://api.firecrawl.dev/v2/search', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { Authorization: 'Bearer ' + key },
+      payload: JSON.stringify({ query: k[1], sources: ['news'], limit: 10, tbs: k[2] === 'd' ? 'qdr:d' : 'qdr:w' })
+    });
+    var code = resp.getResponseCode();
+    if (code === 402) throw new Error('Kredit Firecrawl habis');
+    if (code === 401) throw new Error('FIRECRAWL_API_KEY tidak sah');
+    if (code !== 200) throw new Error('Firecrawl gagal (' + code + ')');
+    var body = JSON.parse(resp.getContentText());
+    credits += Number(body.creditsUsed || 0);
+    var news = (body.data && body.data.news) || [];
+    if (!news.length) { empty.push(k[1]); return; }
+    var added = 0;
+    news.forEach(function (it) {
+      if (added >= KUMPUL_MAX_KW || rows.length >= KUMPUL_MAX) return;
+      var url = kumpulUrl_(it.url), host = kumpulHost_(url);
+      if (!url || !it.title || !/^https:\/\//i.test(url)) return;
+      if (/(^|\.)google\.com$/.test(host)) { google++; return; }
+      if (KUMPUL_BLOCK_DOM.some(function (d) { return host === d || host.slice(-d.length - 1) === '.' + d; })) return;
+      if (KUMPUL_BLOCK_RE.test(it.title)) return;
+      if (seen[url] || seen[kumpulKey_(it.title)]) return;
+      seen[url] = 1; seen[kumpulKey_(it.title)] = 1;
+      rows.push({ niche: k[0], label: label, title: it.title, source: host.replace(/^www\./, ''),
+        published: kumpulDate_(it.date), url: url, status: 'Perlu semak',
+        note: kumpulNota_(label, 'isi skor & sudut cerita. Ringkasan: ' + String(it.snippet || '').slice(0, 200)) });
+      added++;
+    });
+  });
+  return { rows: rows, credits: credits, empty: empty, google: google, failed: [] };
+}
+
+function kumpulViral_(seen) {
+  var rows = [], failed = [];
+  Object.keys(KUMPUL_SUBS).forEach(function (sub) {
+    var resp = UrlFetchApp.fetch('https://www.reddit.com/r/' + sub + '/top.json?t=day&limit=15&raw_json=1', {
+      headers: { 'User-Agent': 'KakiFowardTerminal/1.0' }, muteHttpExceptions: true });
+    if (resp.getResponseCode() !== 200) { failed.push(sub + ' (' + resp.getResponseCode() + ')'); return; }
+    var posts;
+    try { posts = JSON.parse(resp.getContentText()).data.children.map(function (c) { return c.data; }); }
+    catch (err) { failed.push(sub); return; }
+    var added = 0;
+    posts.forEach(function (x) {
+      if (added >= KUMPUL_PER_SUB || x.stickied || x.over_18) return;
+      var perm = 'https://www.reddit.com/comments/' + x.id;
+      var ext = x.url && /^https:\/\//i.test(x.url) && !/(redd\.it|reddit\.com)/i.test(x.url) ? kumpulUrl_(x.url) : '';
+      var url = ext || perm;
+      if (seen[url] || seen[perm] || seen[kumpulKey_(x.title)]) return;
+      seen[url] = 1; seen[perm] = 1; seen[kumpulKey_(x.title)] = 1;
+      var label = KUMPUL_SUBS[sub];
+      rows.push({ niche: KUMPUL_VIRAL, label: label, title: x.title,
+        source: ext ? kumpulHost_(ext).replace(/^www\./, '') + ' (via r/' + sub + ')' : 'Reddit r/' + sub,
+        published: x.created_utc ? Utilities.formatDate(new Date(x.created_utc * 1000), 'Asia/Kuala_Lumpur', 'yyyy-MM-dd') : '',
+        url: url, status: 'Viral, perlu semak',
+        note: kumpulNota_(label, 'Viral Reddit: ' + x.score + ' upvote, ' + x.num_comments + ' komen; ' + perm + '; label anggaran, semak') });
+      added++;
+    });
+  });
+  return { rows: rows, credits: 0, empty: [], google: 0, failed: failed };
+}
+
+/** Padam baris butang ([KF-BTN masa]) yang lebih 24 jam dari tab CERITA. */
+function bersihCerita() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return 0;
+  try { return bersihCeritaLocked_(); } finally { lock.releaseLock(); }
+}
+
+function bersihCeritaLocked_() {
+  var sh = ceritaSheet_();
+  if (sh.getLastRow() < 2) return 0;
+  var values = sh.getDataRange().getDisplayValues();
+  var cn = values[0].map(function (h) { return String(h).trim().toLowerCase(); }).indexOf('note');
+  if (cn < 0) return 0;
+  var n = 0;
+  for (var i = values.length - 1; i >= 1; i--) {          // dari bawah supaya nombor baris tidak beralih
+    if (kumpulTamat_(values[i][cn])) { sh.deleteRow(i + 1); n++; }
+  }
+  return n;
+}
+
+/** Jalankan SEKALI dari editor (pilih fungsi ini > Run) untuk pembersihan setiap jam walaupun terminal tidak dibuka. */
+function pasangPembersihCerita() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'bersihCerita') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('bersihCerita').timeBased().everyHours(1).create();
+  Logger.log('Pembersih CERITA dipasang (setiap jam). Dipadam sekarang: ' + bersihCerita());
+}
+
+function ceritaSheet_() {
+  var book = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = book.getSheetByName('CERITA');
+  if (!sh) { sh = book.insertSheet('CERITA'); sh.appendRow(CERITA_HEAD); sh.setFrozenRows(1); }
+  return sh;
+}
+
+function kumpulTamat_(note) {
+  var m = String(note || '').match(/\[KF-BTN ([^\]]+)\]/);
+  if (!m) return false;
+  var t = Date.parse(m[1]);
+  return !isNaN(t) && Date.now() - t > KUMPUL_TTL_MS;
+}
+
+function kumpulUrl_(u) {
+  return String(u || '').trim().replace(/[?&](utm_[^=&]+|syn-[^=&]+|fbclid|gclid)=[^&]*/g, '').replace(/[?&]$/, '').replace(/\/$/, '');
+}
+function kumpulHost_(u) { var m = String(u).match(/^https?:\/\/([^\/?#]+)/i); return m ? m[1].toLowerCase() : ''; }
+function kumpulKey_(t) { return 't:' + String(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 60); }
+function kumpulTitle_(t) {
+  t = String(t).trim();
+  if (/^'/.test(t)) t = t.replace(/^'([^']*)'/, '\u201c$1\u201d').replace(/^'/, '\u201c');
+  return t.replace(/^[=+\-]+\s*/, '');
+}
+function kumpulText_(t) { return String(t).replace(/^[=+\-']+/, ''); }
+function kumpulNota_(label, base) {
+  if (label === 'Perang' || label === 'Pertahanan') base += '; jika konflik sedang berlaku: Konflik sedang berlaku, cari sumber kedua';
+  if (label === 'Kesihatan') base += '; Topik kesihatan, elak nasihat perubatan';
+  return base;
+}
+function kumpulDate_(s) {
+  s = String(s || '').toLowerCase();
+  var d = new Date(), m, tz = 'Asia/Kuala_Lumpur';
+  if ((m = s.match(/(\d+)\s*(minute|min|hour)s?\s*ago/))) { if (m[2] === 'hour') d = new Date(d.getTime() - m[1] * 3600e3); }
+  else if ((m = s.match(/(\d+)\s*days?\s*ago/))) d = new Date(d.getTime() - m[1] * 86400e3);
+  else if ((m = s.match(/(\d+)\s*weeks?\s*ago/))) d = new Date(d.getTime() - m[1] * 7 * 86400e3);
+  else { var p = new Date(s); if (isNaN(p.getTime())) return ''; d = p; }
+  return Utilities.formatDate(d, tz, 'yyyy-MM-dd');
 }
