@@ -18,6 +18,8 @@ from urllib.parse import urljoin
 HEADLINES_CSV = Path(__file__).resolve().parent.parent / "headlines.csv"
 TOP = 3
 MYT = "+08:00"
+# Portal yang menulis waktu Malaysia tetapi melabelnya sebagai UTC
+LOCAL_TIME = {"astro awani", "the star"}
 
 
 def load_headline_portals():
@@ -38,6 +40,8 @@ def top_links(portal, page, normalize_url):
     pattern, links = re.compile(portal["pattern"]), {}
     for i, m in enumerate(re.finditer(r"<a\b[^>]*?href=[\"']([^\"']+)[\"'][^>]*>(.*?)</a>", body, re.S | re.I)):
         url = normalize_url(urljoin(portal["url"], html.unescape(m[1])))
+        if "?id=" not in url:
+            url = url.split("?")[0]                       # buang ?module=, ?update= dan seumpamanya
         if not pattern.search(url) or len(_text(m[2])) < 20:
             continue
         heads = re.findall(r"<h([1-6])\b", body[max(0, m.start() - 160):m.start()] + m[2], re.I)
@@ -54,7 +58,7 @@ def _when(value):
     return dt
 
 
-def article_meta(page):
+def article_meta(page, portal=""):
     """(tajuk, ringkasan, masa terbit, gambar) dari meta tag atau JSON-LD halaman artikel."""
     text = page.decode("utf-8", "replace")
     meta = {}
@@ -63,13 +67,16 @@ def article_meta(page):
         val = re.search(r"content=\"([^\"]*)\"|content='([^']*)'", tag, re.I)
         if key and val:
             meta.setdefault(key[1].lower(), html.unescape(val[1] or val[2] or "").strip())
-    title = _text(meta.get("og:title") or "")
+    title = re.sub(r"^Exclusive \| ", "", _text(meta.get("og:title") or ""))
+    title = re.sub(r"\s+\|\s+[^|]{2,24}$", "", title)      # "Tajuk | Nama Portal"
     raw = next((meta[k] for k in ("article:published_time", "og:article:published_time", "datepublished",
                                   "cxenseparse:recs:publishtime", "pubdate", "date") if meta.get(k)), "")
     if not raw:
         found = re.search(r'"datePublished"\s*:\s*"([^"]+)"', text)
         raw = found[1] if found else ""
     when = _when(raw)
+    if when and portal.lower() in LOCAL_TIME:
+        when = when.replace(tzinfo=None)
     if when and when.tzinfo is None:                     # tiada zon masa: anggap waktu Malaysia/Singapura
         when = _when(when.isoformat() + MYT)
     image = meta.get("og:image", "")

@@ -31,6 +31,7 @@ import feedparser
 import httpx
 from rapidfuzz import fuzz
 
+from headlines import article_meta, load_headline_portals, top_links
 from bacaan import BACAAN_COLS, load_bacaan_seed, load_bacaan_sources, update_bacaan
 
 try:
@@ -44,6 +45,7 @@ MAX_AGE = timedelta(hours=24)
 # Laman khusus yang jarang terbit: disimpan lebih lama daripada 24 jam, kategorinya tetap, dan tidak digabung
 # dengan cerita portal lain (kerana gabungan mengikut had 24 jam).
 LONG_SOURCES = {"malaysian defence": timedelta(days=30)}
+HEADLINE_KEEP = timedelta(hours=6)        # label HEADLINE kekal selama ini selepas turun dari muka depan
 SEEN_KEEP = timedelta(hours=48)          # hash sahaja, tanpa kandungan
 TITLE_SIMILARITY = 75                     # 0-100, makin tinggi makin ketat
 DEDUP_WINDOW = timedelta(hours=12)        # cerita sama mesti dalam tempoh ini
@@ -111,7 +113,7 @@ ARTICLE_COLS = [
     "id", "title", "url", "source", "region", "lang", "category", "type", "summary",
     "published_at", "fetched_at", "expires_at", "sources_count", "other_sources",
     "score", "label", "paid", "used_for", "member_ids", "image_url",
-    "src_region", "origin_at",
+    "src_region", "origin_at", "headline_at",
 ]
 SEEN_COLS = ["id", "forget_at"]
 # Bank Cerita: topik kekal (bukan berita, jadi tidak tertakluk peraturan 24 jam).
@@ -270,6 +272,10 @@ def score_and_label(article, trend_terms):
         labels.append("KADAR FAEDAH")
     if article["score"] >= 70:
         labels.append("TRENDING")
+    headline = parse_iso(article.get("headline_at"))
+    if headline and NOW - headline <= HEADLINE_KEEP:         # headline utama portal: terus ke Viral sekarang
+        labels.append("HEADLINE")
+        article["score"] = min(100, article["score"] + 20)
     article["label"] = ", ".join(labels)
 
 
@@ -459,6 +465,7 @@ def fetch_trends():
 def merge_into(story, item):
     """Masukkan item (portal lain, cerita sama) ke dalam satu baris cerita."""
     others = [x for x in story["other_sources"].split(" || ") if x]
+    story["headline_at"] = max(story.get("headline_at") or "", item.get("headline_at") or "")
     if priority(item) > priority(story):
         # item baharu jadi wakil, wakil lama pindah ke other_sources
         others.append(f"{story['source']} | {story['url']}")
@@ -536,6 +543,10 @@ def process(articles, seen, candidates, trend_terms):
         same = find_same_story(item, articles)
         if same is not None:
             if item["source"].lower() == same["source"].lower():
+                if item.get("headline_at"):
+                    same["headline_at"] = item["headline_at"]
+                    if is_google_news(same["url"]):
+                        same["url"] = item["url"]          # pautan terus lebih baik daripada pautan Google News
                 same["member_ids"] = ";".join(sorted(set(filter(None, same["member_ids"].split(";"))) | {item["id"]}))
                 stats["skipped_duplicate"] += 1
                 continue
@@ -553,6 +564,47 @@ def process(articles, seen, candidates, trend_terms):
         score_and_label(story, trend_terms)
     articles.sort(key=lambda s: (-int(s["score"]), s["published_at"]))
     return articles, seen, stats
+
+
+# ---------------------------------------------------------------- headline utama portal
+def collect_headlines(articles, seen):
+    """Tanda cerita sedia ada yang sedang jadi headline; pulangkan calon baharu untuk headline yang belum ada."""
+    portals = load_headline_portals()
+    pages = asyncio.run(fetch_all([p["url"] for p in portals]))
+    index = {sid: s for s in articles for sid in [s["id"]] + s["member_ids"].split(";") if sid}
+    wanted, marked = [], 0
+    for portal, (page, error) in zip(portals, pages):
+        links = [] if error else top_links(portal, page, normalize_url)
+        if not links:
+            print(f"Headline {portal['name']}: tiada ({error or 'susunan halaman berubah?'})")
+        for url in links:
+            sid = make_id(url)
+            if sid in index:
+                index[sid]["headline_at"] = iso(NOW)
+                marked += 1
+            elif sid not in seen:
+                wanted.append((portal, url))
+    fresh = []
+    for (portal, url), (page, error) in zip(wanted, asyncio.run(fetch_all([u for _, u in wanted]))):
+        if error:
+            continue
+        title, summary, published, image = article_meta(page, portal["name"])
+        published = published or NOW                      # tiada masa terbit: guna masa pertama dilihat
+        if not title or published > NOW + timedelta(hours=1) or NOW - published > MAX_AGE:
+            seen[make_id(url)] = iso(NOW + SEEN_KEEP)      # terlalu lama: jangan buka semula setiap kitaran
+            continue
+        summary = clean_text(summary, 300)
+        fresh.append({
+            "id": make_id(url), "title": title, "url": url, "source": portal["name"],
+            "region": resolve_region(portal["region"], title, summary), "lang": portal["lang"],
+            "category": classify(title, summary, portal["category"]), "type": "news", "summary": summary,
+            "published_at": iso(published), "fetched_at": iso(NOW), "expires_at": iso(published + MAX_AGE),
+            "sources_count": 1, "other_sources": "", "score": 0, "label": "", "paid": portal["paid"],
+            "used_for": "", "member_ids": "", "image_url": image, "src_region": portal["region"],
+            "origin_at": iso(published), "headline_at": iso(NOW),
+        })
+    print(f"Headline utama: {len(portals)} portal, {marked} cerita sedia ada ditanda, {len(fresh)} cerita baharu")
+    return fresh
 
 
 # ---------------------------------------------------------------- utama
@@ -627,6 +679,11 @@ def main():
 
     articles = read_rows(tabs.get("ARTICLES"), ARTICLE_COLS)
     seen = {r["id"]: r["forget_at"] for r in read_rows(tabs.get("SEEN"), SEEN_COLS)}
+
+    try:
+        candidates.extend(collect_headlines(articles, seen))
+    except Exception as exc:  # noqa: BLE001 - headline ialah tambahan; berita biasa mesti terus berjalan
+        print(f"Headline gagal: {type(exc).__name__}: {exc}")
 
     articles, seen, stats = process(articles, seen, candidates, trend_terms)
 
