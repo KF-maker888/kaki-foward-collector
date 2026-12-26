@@ -87,7 +87,10 @@ function doGet(e) {
 
   // Viral Internet (media sosial dan portal viral dari viral.csv): URL?key=API_KEY&view=viral
   if (p.view === 'viral') {
-    return json_({ viral: readTab_(SpreadsheetApp.getActiveSpreadsheet(), 'VIRAL').map(function (v) {
+    try { bersihCerita(); } catch (err) { /* sibuk atau gagal: baris tamat tetap ditapis di bawah */ }
+    return json_({ viral: readTab_(SpreadsheetApp.getActiveSpreadsheet(), 'VIRAL').filter(function (v) {
+      return !viralTamat_(v.published_at);
+    }).map(function (v) {
       return {
         id: String(v.id), type: String(v.type || ''), platform: String(v.platform || ''), group: String(v.group || ''),
         source: String(v.source || ''), title: String(v.title || ''), summary: String(v.summary || ''), url: String(v.url || ''),
@@ -418,7 +421,26 @@ function kumpulViral_(seen) {
 function bersihCerita() {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return 0;
-  try { return bersihCeritaLocked_(); } finally { lock.releaseLock(); }
+  try { bersihViralLocked_(); return bersihCeritaLocked_(); } finally { lock.releaseLock(); }
+}
+
+/** Viral Internet: padam baris lebih 24 jam walaupun pengumpul GitHub terhenti. */
+function bersihViralLocked_() {
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('VIRAL');
+  if (!sh || sh.getLastRow() < 2) return 0;
+  var values = sh.getDataRange().getDisplayValues(), width = values[0].length, col = values[0].indexOf('published_at');
+  if (col < 0) return 0;
+  var keep = values.slice(1).filter(function (r) { return !viralTamat_(r[col]); });
+  var n = values.length - 1 - keep.length;
+  if (!n) return 0;
+  sh.getRange(2, 1, values.length - 1, width).clearContent();
+  if (keep.length) sh.getRange(2, 1, keep.length, width).setNumberFormat('@').setValues(keep);
+  return n;
+}
+
+function viralTamat_(published) {
+  var t = Date.parse(published);
+  return isNaN(t) || Date.now() - t > 24 * 3600 * 1000;       // tiada masa sah = dibuang
 }
 
 function bersihCeritaLocked_() {

@@ -6,7 +6,7 @@ Jika cerita yang sama ada juga dalam ARTICLES, portal berita itu dicatat (news_*
 
 kind: rss | carian (Google News; portal yang sudah ada dalam sources.csv dibuang) | telegram | mastodon   -> cerita
       x | bluesky | wikipedia                                                                         -> topik
-Cerita kekal 24 jam selepas terbit. Topik diganti setiap kitaran; jika sumbernya gagal, topik lama kekal 6 jam.
+Cerita dibuang sebelum cukup 24 jam selepas terbit (Code.gs juga memadam, jika pengumpul terhenti). Topik diganti setiap kitaran; jika sumbernya gagal, topik lama kekal 6 jam.
 """
 
 import csv
@@ -24,7 +24,7 @@ from rapidfuzz import fuzz
 VIRAL_CSV = Path(__file__).resolve().parent.parent / "viral.csv"
 VIRAL_COLS = ["id", "type", "platform", "group", "source", "title", "summary", "url", "published_at", "added_at",
               "engagement", "engagement_label", "sources_count", "other_sources", "news_source", "news_url", "score"]
-MAX_AGE = timedelta(hours=24)
+MAX_AGE = timedelta(hours=23, minutes=30)     # kitaran 15 minit: baris hilang sebelum genap 24 jam
 TOPIC_KEEP = timedelta(hours=6)
 MAX_PER_SOURCE = 30
 MAX_TOPICS = 15
@@ -119,11 +119,11 @@ def _telegram(page, src, now, known):
 def _mastodon(page, src, now, known):
     for x in json.loads(page):
         published = _parse(x.get("published_at"))
-        if x.get("language") not in ("en", "ms") or (published and now - published > timedelta(hours=48)):
+        if x.get("language") not in ("en", "ms") or not published:      # tiada masa terbit: umurnya tidak diketahui
             continue
         n = sum(int(d["accounts"]) for d in x.get("history", [])[:2])
         yield {"title": _text(x.get("title")), "url": x.get("url") or "", "source": x.get("provider_name") or src["name"],
-               "summary": _text(x.get("description"), 220), "published": max(published or now, now - timedelta(hours=20)),
+               "summary": _text(x.get("description"), 220), "published": published,
                "engagement": n, "engagement_label": f"dikongsi {_short(n)} akaun"}
 
 
