@@ -21,7 +21,8 @@
  *  sort      score (lalai) | latest
  *  limit     lalai 100, maks 5000
  *  view      'topics' untuk Bank Cerita, 'cerita' untuk Cerita Pilihan (tab CERITA),
- *            'bacaan' untuk Bacaan Sumber (tab BACAAN), 'viral' untuk Viral Internet (tab VIRAL)
+ *            'bacaan' untuk Bacaan Sumber (tab BACAAN), 'viral' untuk Viral Internet (tab VIRAL),
+ *            'kucing' untuk Dunia Kucing (tab KUCING)
  *  action    'kumpul' + label=<label> : butang Kumpul dalam terminal (perlu FIRECRAWL_API_KEY dalam Script properties)
  *
  * Butang Kumpul: cari berita untuk satu label (Firecrawl) atau siaran viral Reddit, dan TAMBAH baris ke tab CERITA.
@@ -33,7 +34,7 @@
  * baris yang tamat), dan baris yang sudah tamat juga ditapis di sini sebagai lapisan kedua.
  */
 
-var TABS = ['SOURCES', 'ARTICLES', 'SEEN', 'RUN_LOG', 'TRENDS', 'TOPICS', 'BACAAN', 'VIRAL'];
+var TABS = ['SOURCES', 'ARTICLES', 'SEEN', 'RUN_LOG', 'TRENDS', 'TOPICS', 'BACAAN', 'VIRAL', 'KUCING'];
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
@@ -101,6 +102,24 @@ function doGet(e) {
           return { source: parts[0], url: parts[1] };
         }),
         news_source: String(v.news_source || ''), news_url: String(v.news_url || ''), score: Number(v.score) || 0
+      };
+    }) });
+  }
+
+  // Dunia Kucing (kucing.csv): URL?key=API_KEY&view=kucing. Berita 24 jam, artikel dan URL video 7 hari.
+  if (p.view === 'kucing') {
+    try { bersihCerita(); } catch (err) { /* sibuk atau gagal: baris tamat tetap ditapis di bawah */ }
+    return json_({ kucing: readTab_(SpreadsheetApp.getActiveSpreadsheet(), 'KUCING').filter(function (k) {
+      return !viralTamat_(k.published_at, k.type);
+    }).map(function (k) {
+      return {
+        id: String(k.id), type: String(k.type || ''), source: String(k.source || ''), title: String(k.title || ''),
+        summary: String(k.summary || ''), url: String(k.url || ''), published_at: String(k.published_at || ''),
+        sources_count: Number(k.sources_count) || 1,
+        other_sources: String(k.other_sources || '').split(' || ').filter(String).map(function (s) {
+          var parts = s.split(' | ');
+          return { source: parts[0], url: parts[1] };
+        })
       };
     }) });
   }
@@ -421,16 +440,16 @@ function kumpulViral_(seen) {
 function bersihCerita() {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return 0;
-  try { bersihViralLocked_(); return bersihCeritaLocked_(); } finally { lock.releaseLock(); }
+  try { bersihTamatLocked_('VIRAL'); bersihTamatLocked_('KUCING'); return bersihCeritaLocked_(); } finally { lock.releaseLock(); }
 }
 
-/** Viral Internet: padam baris lebih 24 jam walaupun pengumpul GitHub terhenti. */
-function bersihViralLocked_() {
-  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('VIRAL');
+/** Viral Internet dan Dunia Kucing: padam baris yang tamat tempoh walaupun pengumpul GitHub terhenti. */
+function bersihTamatLocked_(tab) {
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(tab);
   if (!sh || sh.getLastRow() < 2) return 0;
-  var values = sh.getDataRange().getDisplayValues(), width = values[0].length, col = values[0].indexOf('published_at');
+  var values = sh.getDataRange().getDisplayValues(), width = values[0].length, col = values[0].indexOf('published_at'), typ = values[0].indexOf('type');
   if (col < 0) return 0;
-  var keep = values.slice(1).filter(function (r) { return !viralTamat_(r[col]); });
+  var keep = values.slice(1).filter(function (r) { return !viralTamat_(r[col], r[typ]); });
   var n = values.length - 1 - keep.length;
   if (!n) return 0;
   sh.getRange(2, 1, values.length - 1, width).clearContent();
@@ -438,9 +457,10 @@ function bersihViralLocked_() {
   return n;
 }
 
-function viralTamat_(published) {
+/** Artikel dan video (Dunia Kucing) 7 hari; yang lain 24 jam. */
+function viralTamat_(published, type) {
   var t = Date.parse(published);
-  return isNaN(t) || Date.now() - t > 24 * 3600 * 1000;       // tiada masa sah = dibuang
+  return isNaN(t) || Date.now() - t > (type === 'artikel' || type === 'video' ? 7 : 1) * 24 * 3600 * 1000;       // tiada masa sah = dibuang
 }
 
 function bersihCeritaLocked_() {

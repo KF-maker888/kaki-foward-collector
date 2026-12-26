@@ -179,6 +179,24 @@ def _key(title):
     return title.lower(), _words(title)
 
 
+def group_stories(items, key=_key):
+    """[([kunci...], [item...])]. Item yang sepadan dengan beberapa kumpulan menyatukan semuanya."""
+    groups = []
+    for s in items:
+        k = key(s["title"])
+        homes = [g for g in groups if any(same_story(k, x) for x in g[0])]
+        if not homes:
+            groups.append(([k], [s]))
+            continue
+        for extra in homes[1:]:
+            homes[0][0].extend(extra[0])
+            homes[0][1].extend(extra[1])
+            groups.remove(extra)
+        homes[0][0].append(k)
+        homes[0][1].append(s)
+    return groups
+
+
 def _score(row, now, topic_names):
     age = max(0.0, (now - _parse(row["published_at"])).total_seconds() / 3600)
     title = row["title"].lower()
@@ -236,15 +254,7 @@ def update_viral(rows, sources, results, articles, known_sources, now, normalize
     # gabung cerita sama: yang ada angka tindak balas jadi wakil, kemudian yang terawal
     fresh = [s for s in stories.values() if now - (_parse(s["published_at"]) or now - 2 * MAX_AGE) <= MAX_AGE]
     fresh.sort(key=lambda s: (-(int(s["engagement"] or 0) > 0), "news.google.com" in s["url"], s["published_at"]))
-    groups = []
-    for s in fresh:
-        key = _key(s["title"])
-        home = next((g for g in groups if any(same_story(key, k) for k in g[0])), None)
-        if home:
-            home[0].append(key)
-            home[1].append(s)
-        else:
-            groups.append(([key], [s]))
+    groups = group_stories(fresh)
     news = [(_key(a["title"]), a) for a in articles]
     topic_names = {t["title"].lower().lstrip("#") for t in topics if len(t["title"]) >= 5}
     out = []

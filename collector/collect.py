@@ -33,6 +33,7 @@ from rapidfuzz import fuzz
 
 from headlines import article_meta, load_headline_portals, top_links
 from bacaan import BACAAN_COLS, load_bacaan_seed, load_bacaan_sources, update_bacaan
+from kucing import KUCING_COLS, load_kucing_sources, update_kucing
 from viral import VIRAL_COLS, load_viral_sources, update_viral
 
 try:
@@ -721,6 +722,17 @@ def main():
             tables["VIRAL"] = to_values(VIRAL_COLS, rows)
         except Exception as exc:  # noqa: BLE001
             print(f"Viral Internet gagal: {type(exc).__name__}: {exc}")
+
+    # Dunia Kucing (kucing.csv). Tambahan, sama seperti di atas.
+    if "KUCING" in tabs:
+        try:
+            cats = load_kucing_sources()
+            pages = asyncio.run(fetch_all([s["url"] for s in cats]))
+            stories = [r for r in read_rows(tables.get("VIRAL"), VIRAL_COLS) if r["type"] == "cerita"]
+            rows = update_kucing(read_rows(tabs.get("KUCING"), KUCING_COLS), cats, pages, articles + stories, NOW, normalize_url, make_id)
+            tables["KUCING"] = to_values(KUCING_COLS, rows)
+        except Exception as exc:  # noqa: BLE001
+            print(f"Dunia Kucing gagal: {type(exc).__name__}: {exc}")
 
     if trends:
         tables["TRENDS"] = to_values(TREND_COLS, trends)

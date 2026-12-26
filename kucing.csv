@@ -1,0 +1,34 @@
+name,url,type,filter
+Google News BM,https://news.google.com/rss/search?q=kucing+when:1d&hl=ms&gl=MY&ceid=MY:ms,berita,tapis
+Google News cat,https://news.google.com/rss/search?q=intitle:cat+(viral+OR+rescue+OR+owner+OR+kitten)+when:1d&hl=en-US&gl=US&ceid=US:en,berita,tapis
+Google News cats,https://news.google.com/rss/search?q=intitle:cats+when:1d&hl=en-US&gl=US&ceid=US:en,berita,tapis
+Google News kitten,https://news.google.com/rss/search?q=(intitle:kitten+OR+intitle:kittens)+when:1d&hl=en-US&gl=US&ceid=US:en,berita,tapis
+Google News feline,https://news.google.com/rss/search?q=intitle:feline+when:1d&hl=en-US&gl=US&ceid=US:en,berita,tapis
+People,https://news.google.com/rss/search?q=site:people.com+intitle:cat+when:7d&hl=en-US&gl=US&ceid=US:en,artikel,tapis
+The Dodo,https://news.google.com/rss/search?q=site:thedodo.com+(cat+OR+kitten)+when:7d&hl=en-US&gl=US&ceid=US:en,artikel,tapis
+Love Meow,https://www.lovemeow.com/feeds/feed.rss,artikel,semua
+Catster,https://www.catster.com/feed/,artikel,semua
+Cats.com,https://cats.com/feed,artikel,semua
+CatTime,https://cattime.com/feed,artikel,semua
+iHeartCats,https://iheartcats.com/feed/,artikel,semua
+Katzenworld,https://katzenworld.co.uk/feed/,artikel,semua
+Modern Cat,https://moderncat.com/feed/,artikel,semua
+Cole & Marmalade,https://coleandmarmalade.com/feed/,artikel,semua
+Cat Behavior Associates,https://catbehaviorassociates.com/feed/,artikel,semua
+Hauspanther,https://hauspanther.com/feed/,artikel,semua
+Bored Panda,https://www.boredpanda.com/tag/cats/feed/,artikel,semua
+The Guardian,https://www.theguardian.com/lifeandstyle/cats/rss,artikel,semua
+ScienceDaily,https://www.sciencedaily.com/rss/plants_animals/cats.xml,artikel,tapis
+Phys.org,https://phys.org/rss-feed/biology-news/plants-animals/,artikel,tapis
+SoraNews24,https://soranews24.com/feed/,artikel,tapis
+Cole and Marmalade,https://www.youtube.com/feeds/videos.xml?channel_id=UCvmijL-eepDVHYSJHDY3d6w,video,semua
+Jackson Galaxy,https://www.youtube.com/feeds/videos.xml?channel_id=UCheL-cUqfzUB8dfM_rFOfDQ,video,semua
+Kittisaurus,https://www.youtube.com/feeds/videos.xml?channel_id=UCwcsDWGip6vtiZyCnvDoClQ,video,semua
+Kitten Lady,https://www.youtube.com/feeds/videos.xml?channel_id=UC5VvB6tmC4lu_WCx7hE0PZA,video,semua
+Flatbush Cats,https://www.youtube.com/feeds/videos.xml?channel_id=UCTl8bLnzuZzID1kIhpbS5vQ,video,semua
+That Little Puff,https://www.youtube.com/feeds/videos.xml?channel_id=UClFN9LShD_Pv0wnSeUKbUZw,video,semua
+Simon's Cat,https://www.youtube.com/feeds/videos.xml?channel_id=UCH6vXjt-BA7QHl0KnfL-7RQ,video,semua
+Cat Man Chris,https://www.youtube.com/feeds/videos.xml?channel_id=UC6VzUf8LyXxOz2ZkQP8_uhw,video,semua
+Lucky Ferals,https://www.youtube.com/feeds/videos.xml?channel_id=UCRRi9jT43EehTp16gK2e-KQ,video,semua
+Robin Seplut,https://www.youtube.com/feeds/videos.xml?channel_id=UCTZUTvv_1Onm-f-533Hyurw,video,semua
+The Dodo,https://www.youtube.com/feeds/videos.xml?channel_id=UCINb0wqPz-A0dV9nARjJlOQ,video,tapis
