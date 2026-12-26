@@ -118,3 +118,12 @@ Menu di bawah Bank Cerita dalam terminal. Senarai sumber ada dalam `bacaan.csv`;
 ## Headline utama
 
 Setiap kitaran, 3 cerita teratas di muka depan setiap portal dalam `headlines.csv` ditanda `HEADLINE` dan masuk ke "Viral sekarang". Label kekal 6 jam selepas cerita turun dari muka depan. Lajur `pattern` ialah regex URL artikel portal itu.
+
+## Viral Internet
+
+Menu tersendiri dalam terminal untuk cerita viral dari sumber yang tiada dalam `sources.csv`: portal viral tempatan dan luar negara, trending X Malaysia, Bluesky, Mastodon, Telegram dan Wikipedia BM. Senarainya dalam `viral.csv`; tambah satu baris RSS (`kind` = `rss`) untuk sumber baharu.
+
+- Cerita kekal 24 jam dalam tab `VIRAL`. Topik trending diganti setiap kitaran.
+- Skor: kesegaran, bilangan sumber yang membawa cerita sama, tindak balas (tontonan atau perkongsian), dan cerita Malaysia.
+- `news_source` diisi bila cerita serupa ada dalam `ARTICLES`. Padanan ini automatik, jadi semak dahulu sebelum terbit.
+- Reddit, Threads, Facebook, Instagram dan TikTok tiada di sini kerana platform itu menyekat bacaan automatik percuma.

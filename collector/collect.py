@@ -33,6 +33,7 @@ from rapidfuzz import fuzz
 
 from headlines import article_meta, load_headline_portals, top_links
 from bacaan import BACAAN_COLS, load_bacaan_seed, load_bacaan_sources, update_bacaan
+from viral import VIRAL_COLS, load_viral_sources, update_viral
 
 try:
     from langdetect import DetectorFactory, detect
@@ -709,6 +710,17 @@ def main():
         rows = update_bacaan(saved, reading, pages, NOW, normalize_url, make_id)
         if rows:
             tables["BACAAN"] = to_values(BACAAN_COLS, rows)
+
+    # Viral Internet (viral.csv). Tambahan: jika ia gagal, berita biasa tetap ditulis.
+    if "VIRAL" in tabs:
+        try:
+            viral = load_viral_sources()
+            pages = asyncio.run(fetch_all([s["url"] for s in viral]))
+            rows = update_viral(read_rows(tabs.get("VIRAL"), VIRAL_COLS), viral, pages, articles,
+                                {s["name"] for s in sources} | {a["source"] for a in articles}, NOW, normalize_url, make_id)
+            tables["VIRAL"] = to_values(VIRAL_COLS, rows)
+        except Exception as exc:  # noqa: BLE001
+            print(f"Viral Internet gagal: {type(exc).__name__}: {exc}")
 
     if trends:
         tables["TRENDS"] = to_values(TREND_COLS, trends)

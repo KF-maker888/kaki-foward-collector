@@ -1,0 +1,28 @@
+name,url,kind,group,platform
+Siakap Keli,https://siakapkeli.my/feed/,rss,Malaysia,Portal viral
+Lobak Merah,https://www.lobakmerah.com/feed/,rss,Malaysia,Portal viral
+World of Buzz,https://worldofbuzz.com/feed/,rss,Malaysia,Portal viral
+The Rakyat Post,https://www.therakyatpost.com/feed/,rss,Malaysia,Portal viral
+WeirdKaya,https://weirdkaya.com/feed/,rss,Malaysia,Portal viral
+Beautiful Nara,https://beautifulnara.com/feed/,rss,Malaysia,Hiburan
+Media Hiburan,https://www.mediahiburan.my/feed/,rss,Malaysia,Hiburan
+Remaja,https://www.remaja.my/feed/,rss,Malaysia,Hiburan
+Kashoorga,https://www.kashoorga.com/feed/,rss,Malaysia,Hiburan
+Hype MY,https://hype.my/feed/,rss,Malaysia,Hiburan
+Amanz,https://amanz.my/feed/,rss,Malaysia,Portal viral
+mStar,https://news.google.com/rss/search?q=site:mstar.com.my+when:1d&hl=ms&gl=MY&ceid=MY:ms,rss,Malaysia,Portal viral
+Gempak,https://news.google.com/rss/search?q=site:gempak.com+when:1d&hl=ms&gl=MY&ceid=MY:ms,rss,Malaysia,Hiburan
+Oh Bulan,https://news.google.com/rss/search?q=site:ohbulan.com+when:1d&hl=ms&gl=MY&ceid=MY:ms,rss,Malaysia,Portal viral
+Vocket,https://news.google.com/rss/search?q=site:thevocket.com+when:1d&hl=ms&gl=MY&ceid=MY:ms,rss,Malaysia,Portal viral
+Carian tular,https://news.google.com/rss/search?q=tular+when:1d&hl=ms&gl=MY&ceid=MY:ms,carian,Malaysia,Portal viral
+Carian netizen,https://news.google.com/rss/search?q=(viral+OR+netizen)+when:1d&hl=ms&gl=MY&ceid=MY:ms,carian,Malaysia,Portal viral
+Bored Panda,https://www.boredpanda.com/feed/,rss,Global,Portal viral
+Daily Dot,https://www.dailydot.com/feed/,rss,Global,Portal viral
+UPI Odd News,https://rss.upi.com/news/odd_news.rss,rss,Global,Portal viral
+Know Your Meme,https://knowyourmeme.com/newsfeed.rss,rss,Global,Portal viral
+Techmeme,https://www.techmeme.com/feed.xml,rss,Global,Portal viral
+Insider Paper,https://t.me/s/insiderpaper,telegram,Global,Telegram
+Mastodon,https://mastodon.social/api/v1/trends/links?limit=20,mastodon,Global,Mastodon
+Trending X Malaysia,https://trends24.in/malaysia/,x,Malaysia,X
+Trending Bluesky,https://public.api.bsky.app/xrpc/app.bsky.unspecced.getTrends?limit=20,bluesky,Global,Bluesky
+Wikipedia BM,https://ms.wikipedia.org/w/api.php?action=query&list=mostviewed&format=json&pvimlimit=20,wikipedia,Malaysia,Wikipedia
