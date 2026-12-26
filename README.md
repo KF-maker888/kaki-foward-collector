@@ -125,5 +125,6 @@ Menu tersendiri dalam terminal untuk cerita viral dari sumber yang tiada dalam `
 
 - Tiada baris melebihi 24 jam dalam tab `VIRAL`: pengumpul membuang pada 23 jam 30 minit, dan Code.gs memadam baki setiap kali terminal dibuka (serta setiap jam jika `pasangPembersihCerita` dipasang). Topik trending diganti setiap kitaran.
 - Skor: kesegaran, bilangan sumber yang membawa cerita sama, tindak balas (tontonan atau perkongsian), dan cerita Malaysia.
+- Satu cerita dipapar sekali: cerita sama dari sumber lain digabung, dan cerita yang sudah ada dalam `ARTICLES` disorok dalam menu ini (butang "Dah ada dalam berita" memaparkannya).
 - `news_source` diisi bila cerita serupa ada dalam `ARTICLES`. Padanan ini automatik, jadi semak dahulu sebelum terbit.
 - Reddit, Threads, Facebook, Instagram dan TikTok tiada di sini kerana platform itu menyekat bacaan automatik percuma.

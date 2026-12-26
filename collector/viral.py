@@ -93,6 +93,8 @@ def _rss(page, src, now, known):
                 if (name.lower() in known | SKIP_PUBLISHERS or not name.isascii()
                         or not VIRAL_RE.search(title) or not MALAY_RE.search(title)):
                     continue
+        # nama penerbit di hujung tajuk bukan sebahagian cerita, dan boleh menipu padanan
+        title = re.sub(r"\s*\([^()]*/[^()]*\)$|\s+[-–|]\s*" + re.escape(src["name"]) + "$", "", title, flags=re.I)
         if len(title) < 25 or re.match(re.escape(src["name"]) + r"\s*[|-]", title, re.I):      # halaman utama atau arkib, bukan cerita
             continue
         summary = "" if google else re.sub(r"^Artikel ini diterbitkan dari [^.]{3,30}\.\s*|The post .{0,300} appeared first on .*$", "",
@@ -163,11 +165,13 @@ def _words(title):
 
 def same_story(a, b):
     """a, b = (tajuk huruf kecil, set kata kandungan)"""
+    if a[0] == b[0]:
+        return True
     shared = len(a[1] & b[1])
     if shared < 2:
         return False
     smaller = min(len(a[1]), len(b[1]))
-    return (shared >= 3 and shared / smaller >= 0.45) or (shared >= 4 and shared / smaller >= 0.35) \
+    return (shared >= 3 and shared / smaller >= 0.25) \
         or (smaller >= 4 and fuzz.token_sort_ratio(a[0], b[0]) >= 75)
 
 
