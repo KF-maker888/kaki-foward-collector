@@ -128,3 +128,11 @@ Menu tersendiri dalam terminal untuk cerita viral dari sumber yang tiada dalam `
 - Satu cerita dipapar sekali: cerita sama dari sumber lain digabung, dan cerita yang sudah ada dalam `ARTICLES` disorok dalam menu ini (butang "Dah ada dalam berita" memaparkannya).
 - `news_source` diisi bila cerita serupa ada dalam `ARTICLES`. Padanan ini automatik, jadi semak dahulu sebelum terbit.
 - Reddit, Threads, Facebook, Instagram dan TikTok tiada di sini kerana platform itu menyekat bacaan automatik percuma.
+
+## Dunia Kucing
+
+Menu di bawah KATEGORI dalam terminal. Sumbernya dalam `kucing.csv` (`type`: `berita`, `artikel`, `video`; `filter` = `tapis` menyimpan hanya tajuk tentang kucing). Berita dan cerita viral sedia ada tentang kucing juga dimasukkan.
+
+- Berita disimpan 24 jam. Artikel dan URL video disimpan 7 hari. Baris tamat dipadam oleh pengumpul dan oleh Code.gs.
+- Video: hanya tajuk, nama saluran dan URL disimpan. Tiada video, gambar atau penerangan diambil.
+- Satu cerita dipapar sekali; sumber lain masuk ke `other_sources`.
