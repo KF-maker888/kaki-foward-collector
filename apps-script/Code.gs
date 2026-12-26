@@ -21,7 +21,7 @@
  *  sort      score (lalai) | latest
  *  limit     lalai 100, maks 5000
  *  view      'topics' untuk Bank Cerita, 'cerita' untuk Cerita Pilihan (tab CERITA),
- *            'bacaan' untuk Bacaan Sumber (tab BACAAN)
+ *            'bacaan' untuk Bacaan Sumber (tab BACAAN), 'viral' untuk Viral Internet (tab VIRAL)
  *  action    'kumpul' + label=<label> : butang Kumpul dalam terminal (perlu FIRECRAWL_API_KEY dalam Script properties)
  *
  * Butang Kumpul: cari berita untuk satu label (Firecrawl) atau siaran viral Reddit, dan TAMBAH baris ke tab CERITA.
@@ -33,7 +33,7 @@
  * baris yang tamat), dan baris yang sudah tamat juga ditapis di sini sebagai lapisan kedua.
  */
 
-var TABS = ['SOURCES', 'ARTICLES', 'SEEN', 'RUN_LOG', 'TRENDS', 'TOPICS', 'BACAAN'];
+var TABS = ['SOURCES', 'ARTICLES', 'SEEN', 'RUN_LOG', 'TRENDS', 'TOPICS', 'BACAAN', 'VIRAL'];
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
@@ -81,6 +81,23 @@ function doGet(e) {
         id: String(b.id), source: String(b.source || ''), type: String(b.type || ''), title: String(b.title || ''),
         summary: String(b.summary || ''), url: String(b.url || ''),
         published_at: String(b.published_at || ''), added_at: String(b.added_at || '')
+      };
+    }) });
+  }
+
+  // Viral Internet (media sosial dan portal viral dari viral.csv): URL?key=API_KEY&view=viral
+  if (p.view === 'viral') {
+    return json_({ viral: readTab_(SpreadsheetApp.getActiveSpreadsheet(), 'VIRAL').map(function (v) {
+      return {
+        id: String(v.id), type: String(v.type || ''), platform: String(v.platform || ''), group: String(v.group || ''),
+        source: String(v.source || ''), title: String(v.title || ''), summary: String(v.summary || ''), url: String(v.url || ''),
+        published_at: String(v.published_at || ''), engagement_label: String(v.engagement_label || ''),
+        sources_count: Number(v.sources_count) || 1,
+        other_sources: String(v.other_sources || '').split(' || ').filter(String).map(function (s) {
+          var parts = s.split(' | ');
+          return { source: parts[0], url: parts[1] };
+        }),
+        news_source: String(v.news_source || ''), news_url: String(v.news_url || ''), score: Number(v.score) || 0
       };
     }) });
   }
