@@ -1,35 +1,17 @@
 name: kutip-berita
-
 on:
-  schedule:
-    # Setiap 15 minit, pada minit ganjil supaya kurang tertangguh (masa UTC)
-    - cron: "7,22,37,52 * * * *"
-  workflow_dispatch: {}   # butang "Run workflow" untuk jalankan secara manual
-
-# Elak dua kitaran menulis ke Sheet serentak
+  workflow_dispatch: {}
 concurrency:
-  group: kutip-berita
-  cancel-in-progress: false
-
+  group: uji-viral
 permissions:
   contents: read
-
 jobs:
-  collect:
+  uji:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v5
-
       - uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-          cache: pip
-
-      - run: pip install -r requirements.txt
-
-      - name: Kutip, tapis, buang duplikat dan bersihkan Sheet
-        env:
-          APPS_SCRIPT_URL: ${{ secrets.APPS_SCRIPT_URL }}
-          WRITE_KEY: ${{ secrets.WRITE_KEY }}
-        run: python collector/collect.py
+        with: {python-version: "3.12"}
+      - run: pip install -q -r requirements.txt
+      - run: python uji.py
